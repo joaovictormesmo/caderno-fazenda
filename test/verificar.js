@@ -170,6 +170,11 @@ assert(html.includes('src="js/app.js"'), "js relativo");
 assert(app.includes('fetch("data/animais.json"'), "json relativo");
 assert(!/src=["']\//.test(app) && !/href=["']\//.test(css), "sem raiz absoluta no js/css");
 assert(html.includes('lang="pt-BR"'), "idioma");
+assert(css.includes("--dur-entrar") && css.includes("--ease-entrar") && css.includes("--revelar-deslocamento"), "tempos de animação");
+assert(css.includes("prefers-reduced-motion: reduce"), "reduced motion");
+assert(css.includes("@media (hover: hover)"), "hover só com ponteiro");
+assert(app.includes("IntersectionObserver"), "revelar com observer");
+assert(!css.includes("transition: box-shadow") && !css.includes("transition: border-color"), "sem transitar sombra ou borda");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
 process.exit(falhas ? 1 : 0);

@@ -695,7 +695,7 @@
     var botoes = ["ultima", "pico", "media"].map(function (modo) {
       var nome = modo === "ultima" ? "Última" : modo === "pico" ? "Pico" : "Média";
       return '<button type="button" class="interruptor" data-leite="' + modo + '" aria-pressed="' +
-        (campo === modo ? "true" : "false") + '">' + nome + "</button>";
+        (campo === modo ? "true" : "false") + '"><span>' + nome + "</span></button>";
     }).join("");
     var numero = linhas.length
       ? esc(numeroPt(somaLeite(linhas, campo))) + '<small>kg/dia</small>'
@@ -849,12 +849,101 @@
       contatoHtml(fazenda.contato).replace('class="contato"', 'class="contato-fino"') +
       "</aside>" +
       htmlNavegacao(atual, corpo.animal) +
-      '<main class="conteudo" data-pronto="1">' + corpo.html + "</main>" +
+      '<main class="conteudo entrando" data-pronto="1">' + corpo.html + "</main>" +
       "</div></div>";
     var corrente = app.querySelector('.nav-icone a[aria-current="page"]');
     if (corrente && corrente.scrollIntoView) {
       corrente.scrollIntoView({ inline: "center", block: "nearest" });
     }
+    marcarAlvosRevelar();
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        promoverRevelar();
+      });
+    });
+  }
+
+  function movimentoReduzido() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function duracaoMs(nome, fallback) {
+    var bruto = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+    var numero = parseFloat(bruto);
+    if (!Number.isFinite(numero)) return fallback;
+    return bruto.indexOf("ms") === -1 ? numero * 1000 : numero;
+  }
+
+  var observadorRevelar = null;
+
+  function revelarLigado() {
+    return document.documentElement.classList.contains("js-revelar");
+  }
+
+  function marcarAlvosRevelar() {
+    if (!revelarLigado()) return;
+    var grupos = app.querySelectorAll(".metricas, .grade, .ficha");
+    grupos.forEach(function (grupo) {
+      var indice = 0;
+      Array.prototype.forEach.call(grupo.children, function (filho) {
+        if (!filho.matches(".metrica, .cartao, .cabeca-ficha, .painel, .observacoes, .arvore-bloco")) return;
+        filho.classList.add("revelar", "aguardando");
+        filho.style.setProperty("--revelar-i", String(indice));
+        indice += 1;
+      });
+    });
+    app.querySelectorAll(".tabela-leite, .conteudo > .vazio, .conteudo > .ficha-venda").forEach(function (el, indice) {
+      el.classList.add("revelar", "aguardando");
+      if (!el.style.getPropertyValue("--revelar-i")) {
+        el.style.setProperty("--revelar-i", String(indice));
+      }
+    });
+  }
+
+  function promoverRevelar() {
+    if (!revelarLigado()) return;
+    if (observadorRevelar) observadorRevelar.disconnect();
+    observadorRevelar = new IntersectionObserver(function (entradas) {
+      entradas.forEach(function (entrada) {
+        if (!entrada.isIntersecting) return;
+        mostrarRevelar(entrada.target);
+        observadorRevelar.unobserve(entrada.target);
+      });
+    }, { root: null, rootMargin: "0px 0px -32px 0px", threshold: 0.08 });
+
+    var altura = window.innerHeight || document.documentElement.clientHeight;
+    app.querySelectorAll(".revelar.aguardando:not(.visivel)").forEach(function (el) {
+      var topo = el.getBoundingClientRect().top;
+      if (topo < altura - 24) mostrarRevelar(el);
+      else observadorRevelar.observe(el);
+    });
+  }
+
+  function mostrarRevelar(el) {
+    el.classList.add("visivel");
+    var indice = parseInt(el.style.getPropertyValue("--revelar-i"), 10) || 0;
+    var espera = duracaoMs("--dur-entrar", 320) + indice * duracaoMs("--revelar-passo", 40) + 70;
+    window.setTimeout(function () {
+      el.classList.remove("aguardando");
+    }, espera);
+  }
+
+  function trocarVista() {
+    var main = document.querySelector(".conteudo");
+    if (!main || movimentoReduzido()) {
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (main.classList.contains("saindo")) return;
+    main.classList.remove("entrando");
+    window.requestAnimationFrame(function () {
+      main.classList.add("saindo");
+      window.setTimeout(function () {
+        render();
+        window.scrollTo(0, 0);
+      }, duracaoMs("--dur-rapida", 180));
+    });
   }
 
   function atualizarRelogio() {
@@ -867,11 +956,14 @@
     if (dataHoje) dataHoje.textContent = textoData(agora);
   }
 
+  if ("IntersectionObserver" in window && !movimentoReduzido()) {
+    document.documentElement.classList.add("js-revelar");
+  }
+
   function iniciar(dados) {
     caderno = dados;
     window.addEventListener("hashchange", function () {
-      render();
-      window.scrollTo(0, 0);
+      trocarVista();
     });
     document.addEventListener("keydown", function (evento) {
       if (evento.key !== "Escape") return;
@@ -889,7 +981,11 @@
       evento.preventDefault();
       modoLeite = botao.getAttribute("data-leite") || "ultima";
       var cartao = document.getElementById("cartao-leite");
-      if (cartao) cartao.outerHTML = htmlCartaoLeite();
+      if (cartao) {
+        cartao.outerHTML = htmlCartaoLeite();
+        var novo = document.getElementById("cartao-leite");
+        if (novo) novo.classList.add("revelar", "visivel");
+      }
     });
     render();
     atualizarRelogio();
