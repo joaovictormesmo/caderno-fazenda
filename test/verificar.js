@@ -57,10 +57,15 @@ assert(
   "nomes"
 );
 
-assert(dados.fazenda.nome === "Rebanho do João", "nome da fazenda");
+assert(dados.fazenda.nome === "Rebanho Santa Terezinha", "nome da fazenda");
 assert(dados.fazenda.local === "Jacareí, SP", "local");
-assert(dados.fazenda.responsavel === "João Victor Martins", "responsável");
+assert(
+  JSON.stringify(dados.fazenda.responsaveis) ===
+    JSON.stringify(["João Victor Martins", "Alexandre de Souza Martins"]),
+  "proprietários"
+);
 assert(dados.fazenda.contato === "", "contato em branco");
+assert(!jsonBruto.includes("Rebanho do João"), "nome antigo removido");
 assert(Array.isArray(dados.galinhas) && dados.galinhas.length === 0, "galinhas vazias");
 assert(Array.isArray(dados.angolas) && dados.angolas.length === 0, "angolas vazias");
 assert(dados.frangosDePeso.quantidade === null, "frangos quantidade");
