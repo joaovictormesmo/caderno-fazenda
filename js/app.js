@@ -15,6 +15,9 @@
     { id: "angola", nome: "Angola" },
   ];
 
+  var NAV = [{ id: "visao", nome: "Visão geral" }].concat(ABAS);
+  var modoLeite = "ultima";
+
   var VOLTAR = {
     vacas: "Voltar às vacas leiteiras",
     novilhas: "Voltar às novilhas",
@@ -65,7 +68,7 @@
 
   function rota() {
     var bruto = decodeURIComponent((location.hash || "").replace(/^#/, ""));
-    if (!bruto) return { tipo: "lista", grupo: "vacas" };
+    if (!bruto || bruto === "visao") return { tipo: "lista", grupo: "visao" };
     if (bruto.indexOf("animal/") === 0) {
       return { tipo: "animal", id: bruto.slice("animal/".length) };
     }
@@ -356,25 +359,28 @@
     var linha = pontos.map(function (p, i) {
       return (i ? "L" : "M") + p.x.toFixed(1) + "," + p.y.toFixed(1);
     }).join("");
-    var area = linha +
-      "L" + pontos[pontos.length - 1].x.toFixed(1) + "," + (margem.topo + internoH) +
-      "L" + pontos[0].x.toFixed(1) + "," + (margem.topo + internoH) + "Z";
     var yMedia = yDe(resumo.media);
 
     var grades = "";
     for (var marca = 0; marca <= topo; marca += passo) {
       var y = yDe(marca);
-      grades += '<line x1="' + margem.esq + '" y1="' + y + '" x2="' + (largura - margem.dir) + '" y2="' + y + '" stroke="#eadfce" stroke-width="1"/>';
-      grades += '<text x="' + (margem.esq - 8) + '" y="' + (y + 5) + '" text-anchor="end" font-size="15" fill="#5e675f">' + marca + "</text>";
+      grades += '<line x1="' + margem.esq + '" y1="' + y + '" x2="' + (largura - margem.dir) + '" y2="' + y + '" stroke="#efeae4" stroke-width="1"/>';
+      grades += '<text x="' + (margem.esq - 8) + '" y="' + (y + 5) + '" text-anchor="end" font-size="15" fill="#8d8882">' + marca + "</text>";
     }
     var eixoX = pontos.map(function (p) {
-      return '<text x="' + p.x + '" y="' + (altura - 10) + '" text-anchor="middle" font-size="15" fill="#5e675f">' + p.mes + "</text>";
+      return '<text x="' + p.x + '" y="' + (altura - 10) + '" text-anchor="middle" font-size="15" fill="#8d8882">' + p.mes + "</text>";
     }).join("");
     var marcasPico = pontos.map(function (p) {
       var pico = p.kg === resumo.pico;
-      var raio = pico ? 5.5 : 3.6;
-      var cor = pico ? "#8d4a32" : "#1c3d32";
-      return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + raio + '" fill="' + cor + '"/>';
+      var raio = pico ? 4.5 : 3.2;
+      return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + raio + '" fill="' + (pico ? "#c56d32" : "#d9844a") + '"/>';
+    }).join("");
+    var barras = pontos.map(function (p) {
+      var base = margem.topo + internoH;
+      var alturaBarra = Math.max(0, base - p.y);
+      var larguraBarra = Math.min(4.5, internoW / Math.max(pesagens.length * 3.4, 1));
+      return '<rect x="' + (p.x - larguraBarra / 2).toFixed(1) + '" y="' + p.y.toFixed(1) + '" width="' +
+        larguraBarra.toFixed(1) + '" height="' + alturaBarra.toFixed(1) + '" rx="3" fill="#f0c7a6"></rect>';
     }).join("");
 
     var linhasTabela = pesagens.map(function (p) {
@@ -395,9 +401,9 @@
       "</div>" +
       '<div class="grafico-caixa"><svg viewBox="0 0 ' + largura + " " + altura + '" role="img" aria-label="Gráfico de produção de leite de ' + esc(animal.nome) + '">' +
       grades +
-      '<path d="' + area + '" fill="rgba(47,107,79,0.12)"></path>' +
-      '<path d="' + linha + '" fill="none" stroke="#2f6b4f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>' +
-      '<line x1="' + margem.esq + '" y1="' + yMedia + '" x2="' + (largura - margem.dir) + '" y2="' + yMedia + '" stroke="#a67c3d" stroke-width="1.5" stroke-dasharray="5 4"/>' +
+      barras +
+      '<path d="' + linha + '" fill="none" stroke="#d9844a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path>' +
+      '<line x1="' + margem.esq + '" y1="' + yMedia + '" x2="' + (largura - margem.dir) + '" y2="' + yMedia + '" stroke="#c4b8aa" stroke-width="1" stroke-dasharray="4 4"/>' +
       marcasPico + eixoX +
       "</svg></div>" +
       '<p class="legenda"><span><i class="amostra"></i>Produção</span><span><i class="amostra media"></i>Média das pesagens</span></p>' +
@@ -576,70 +582,289 @@
     return animaisDoGrupo(id).length;
   }
 
-  function render() {
-    var fazenda = caderno.fazenda || {};
-    var nome = fazenda.nome || "Rebanho do João";
-    var local = fazenda.local || "";
-    var responsavel = fazenda.responsavel || "";
-    var atual = rota();
-    document.title = nome + (local ? " · " + local : "");
+  function nomesResponsaveis(fazenda) {
+    if (fazenda && Array.isArray(fazenda.responsaveis)) {
+      return fazenda.responsaveis.filter(function (nome) { return !emBranco(nome); });
+    }
+    if (fazenda && !emBranco(fazenda.responsavel)) return [fazenda.responsavel];
+    return [];
+  }
 
-    var resumo = ["vacas", "novilhas", "bezerros", "bois"].map(function (id) {
-      var texto = resumoGrupo(id, animaisDoGrupo(id).length);
-      return texto ? "<li>" + texto + "</li>" : "";
+  function saudacaoDe(agora) {
+    var hora = agora.getHours();
+    if (hora >= 5 && hora < 12) return "Bom dia";
+    if (hora >= 12 && hora < 18) return "Boa tarde";
+    return "Boa noite";
+  }
+
+  function textoHora(agora) {
+    return agora.toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    });
+  }
+
+  function textoData(agora) {
+    var texto = agora.toLocaleDateString("pt-BR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+    return texto.charAt(0).toLowerCase() + texto.slice(1);
+  }
+
+  function icone(id) {
+    var tracos = {
+      visao: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.4"/>',
+      vacas: '<path d="M7 15c0-3.2 2.2-5.5 5-5.5S17 11.8 17 15v2H7z"/><path d="M8.5 9.5 7 6M15.5 9.5 17 6"/><path d="M9 17.5h6"/>',
+      novilhas: '<circle cx="12" cy="8" r="2.4"/><path d="M7 19c.7-3.2 2.4-5 5-5s4.3 1.8 5 5"/>',
+      bezerros: '<circle cx="12" cy="9" r="2.2"/><path d="M8 18.5c.6-2.6 2-4 4-4s3.4 1.4 4 4"/>',
+      bois: '<path d="M5 10.5 7.2 7l1.6 2.2h6.4L16.8 7 19 10.5"/><path d="M7 12h10v4.2a2.4 2.4 0 0 1-2.4 2.4H9.4A2.4 2.4 0 0 1 7 16.2z"/>',
+      galinhas: '<path d="M8 14.5a4 4 0 0 1 8 0"/><path d="M7.5 14.5h9"/><path d="M12 10.5V7.5M10 7.5h4"/><circle cx="15.2" cy="10.2" r="0.7" fill="currentColor" stroke="none"/>',
+      frangos: '<path d="M6 16.5h12"/><path d="M8.5 16.5V10a3.5 3.5 0 0 1 7 0v6.5"/><path d="M10 9.5 8.5 7"/>',
+      angola: '<circle cx="12" cy="12" r="2.3"/><path d="M12 5.5v2.2M12 16.3v2.2M5.5 12h2.2M16.3 12h2.2"/>',
+    };
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      (tracos[id] || tracos.visao) + "</svg>";
+  }
+
+  function vacasPrenhes(hoje) {
+    return (caderno.animais || []).filter(function (animal) {
+      return animal.grupo === "vacas" && C.emGestacao(animal, hoje);
+    });
+  }
+
+  function novilhasPrenhes() {
+    return (caderno.animais || []).filter(function (animal) {
+      return animal.grupo === "novilhas" && C.emGestacao(animal);
+    });
+  }
+
+  function proximoParto(hoje) {
+    var melhor = null;
+    (caderno.animais || []).forEach(function (animal) {
+      var datas = C.datasReprodutivas(animal, hoje);
+      if (!datas) return;
+      if (!melhor || datas.dias < melhor.datas.dias) melhor = { animal: animal, datas: datas };
+    });
+    return melhor;
+  }
+
+  function linhasLeite() {
+    return (caderno.animais || []).filter(function (animal) {
+      return animal.leite && animal.leite.pesagens && animal.leite.pesagens.length;
+    }).map(function (animal) {
+      var pesagens = animal.leite.pesagens.slice().sort(function (a, b) { return a.mes - b.mes; });
+      var resumo = C.resumoLeite(pesagens);
+      return {
+        nome: animal.nome,
+        ultima: pesagens[pesagens.length - 1].kgDia,
+        pico: resumo.pico,
+        media: resumo.media,
+      };
+    });
+  }
+
+  function somaLeite(linhas, campo) {
+    var total = 0;
+    for (var i = 0; i < linhas.length; i += 1) total += Number(linhas[i][campo]);
+    return total;
+  }
+
+  function htmlBarrasLeite(linhas) {
+    if (!linhas.length) return "";
+    var maior = 0;
+    linhas.forEach(function (linha) { if (linha.ultima > maior) maior = linha.ultima; });
+    if (!maior) maior = 1;
+    return '<div class="barras-finas" aria-hidden="true">' + linhas.map(function (linha) {
+      var altura = Math.max(8, Math.round((linha.ultima / maior) * 100));
+      return '<span title="' + esc(linha.nome) + " " + esc(numeroPt(linha.ultima)) + ' kg/dia" style="height:' + altura + '%"></span>';
+    }).join("") + "</div>";
+  }
+
+  function htmlCartaoLeite() {
+    var linhas = linhasLeite();
+    var legenda = {
+      ultima: "soma das últimas pesagens de cada vaca",
+      pico: "soma dos picos de cada vaca",
+      media: "soma das médias de cada vaca",
+    };
+    var campo = modoLeite === "pico" || modoLeite === "media" ? modoLeite : "ultima";
+    var botoes = ["ultima", "pico", "media"].map(function (modo) {
+      var nome = modo === "ultima" ? "Última" : modo === "pico" ? "Pico" : "Média";
+      return '<button type="button" class="interruptor" data-leite="' + modo + '" aria-pressed="' +
+        (campo === modo ? "true" : "false") + '">' + nome + "</button>";
     }).join("");
+    var numero = linhas.length
+      ? esc(numeroPt(somaLeite(linhas, campo))) + '<small>kg/dia</small>'
+      : traco();
+    return (
+      '<article class="metrica" id="cartao-leite" data-testid="leite-rebanho">' +
+      '<div class="metrica-topo"><p class="rotulo">Leite</p><div class="interruptores" role="group" aria-label="Como somar o leite">' +
+      botoes + "</div></div>" +
+      '<p class="numero">' + numero + "</p>" +
+      '<p class="sub">' + esc(linhas.length ? legenda[campo] : "Nenhuma pesagem de leite lançada") + "</p>" +
+      htmlBarrasLeite(linhas) +
+      "</article>"
+    );
+  }
 
-    var abas = ABAS.map(function (aba) {
-      var ativa = atual.tipo === "lista" && atual.grupo === aba.id;
-      var n = contagemAba(aba.id);
-      var badge = n == null ? "" : '<span class="contagem">' + n + "</span>";
-      return '<a href="#' + aba.id + '"' + (ativa ? ' aria-current="page"' : "") + ">" +
-        esc(aba.nome) + badge + "</a>";
-    }).join("");
+  function htmlMetricas() {
+    var hoje = new Date();
+    var animais = caderno.animais || [];
+    var prenhes = vacasPrenhes(hoje);
+    var novilhas = novilhasPrenhes();
+    var proximo = proximoParto(hoje);
+    var pesos = animais.filter(function (animal) { return typeof animal.pesoKg === "number"; });
+    var somaPeso = 0;
+    pesos.forEach(function (animal) { somaPeso += animal.pesoKg; });
+    var mediaPeso = pesos.length ? somaPeso / pesos.length : null;
+    var chipNovilha = novilhas.length
+      ? '<span class="chip chip-ok">' + novilhas.length + (novilhas.length === 1 ? " novilha" : " novilhas") + "</span>"
+      : "";
+    var partoNumero = traco();
+    var partoSub = "Nenhuma gestação com previsão";
+    if (proximo) {
+      var dias = proximo.datas.dias;
+      var unidade = dias === 1 ? "dia" : "dias";
+      partoNumero = (dias < 0 ? esc(String(Math.abs(dias))) : esc(String(dias))) + "<small>" + unidade + "</small>";
+      if (dias === 0) partoNumero = "Hoje";
+      partoSub = esc(proximo.animal.nome) + " · " + esc(C.formatarData(C.paraISO(proximo.datas.parto)));
+    }
+    return (
+      '<section class="metricas" aria-label="Resumo do rebanho">' +
+      '<article class="metrica" data-testid="total-animais"><p class="rotulo">Animais</p>' +
+      '<p class="numero">' + animais.length + "</p>" +
+      '<p class="sub">lançados no caderno</p></article>' +
+      '<article class="metrica" data-testid="vacas-prenhes"><div class="metrica-topo"><p class="rotulo">Vacas prenhes</p>' +
+      chipNovilha + "</div>" +
+      '<p class="numero">' + prenhes.length + "</p>" +
+      '<p class="sub">com gestação em andamento</p></article>' +
+      htmlCartaoLeite() +
+      '<article class="metrica metrica-parto" data-testid="proximo-parto"><p class="rotulo">Próximo parto</p>' +
+      '<p class="numero">' + partoNumero + "</p>" +
+      '<p class="sub">' + partoSub + "</p></article>" +
+      '<article class="metrica" data-testid="peso-medio"><p class="rotulo">Peso médio</p>' +
+      '<p class="numero">' + (mediaPeso == null ? traco() : esc(numeroPt(mediaPeso)) + "<small>kg</small>") + "</p>" +
+      '<p class="sub">média dos ' + pesos.length + " pesos lançados</p></article>" +
+      "</section>"
+    );
+  }
 
-    var miolo;
+  function tituloSecao(atual) {
+    if (atual.tipo === "animal" || atual.tipo === "ave") return "Ficha";
+    var item = NAV.filter(function (nav) { return nav.id === atual.grupo; })[0];
+    return item ? item.nome : "Visão geral";
+  }
+
+  function navEstaAtiva(id, atual, animal) {
+    if (atual.tipo === "lista") return atual.grupo === id;
+    if (atual.tipo === "animal" && animal) return animal.grupo === id;
+    if (atual.tipo === "ave") return atual.grupo === id;
+    return false;
+  }
+
+  function htmlNavegacao(atual, animal) {
+    return '<nav class="nav-icone" aria-label="Seções">' + NAV.map(function (item) {
+      var ativa = navEstaAtiva(item.id, atual, animal);
+      return '<a href="#' + item.id + '" title="' + esc(item.nome) + '"' +
+        (ativa ? ' aria-current="page"' : "") + ">" + icone(item.id) +
+        '<span class="sr-only">' + esc(item.nome) + "</span></a>";
+    }).join("") + "</nav>";
+  }
+
+  function textoSelo(atual, animal) {
+    if (atual.tipo === "animal" && animal) {
+      return C.statusReprodutivo(animal, new Date()) || animal.categoria || "";
+    }
+    if (atual.grupo === "visao") {
+      var n = vacasPrenhes(new Date()).length;
+      return n + (n === 1 ? " vaca prenhe" : " vacas prenhes");
+    }
+    if (atual.grupo === "frangos") return "à venda";
+    var quantidade = contagemAba(atual.grupo);
+    if (quantidade == null) return "";
+    return quantidade + (quantidade === 1 ? " lançado" : " lançados");
+  }
+
+  function htmlCorpo(atual) {
     if (atual.tipo === "animal") {
       var animal = (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0];
       if (!animal) {
-        miolo = painelVazio("Animal não encontrado", "Esse identificador não está no caderno.") +
-          '<p><a class="voltar" href="#vacas">Ver o rebanho</a></p>';
-      } else {
-        document.title = animal.nome + " · " + nome;
-        miolo = htmlDetalhe(animal);
+        return {
+          animal: null,
+          html: painelVazio("Animal não encontrado", "Esse identificador não está no caderno.") +
+            '<p><a class="voltar" href="#visao">Ver o rebanho</a></p>',
+        };
       }
-    } else if (atual.tipo === "ave") {
+      return { animal: animal, html: htmlDetalhe(animal) };
+    }
+    if (atual.tipo === "ave") {
       var colecao = atual.grupo === "galinhas" ? caderno.galinhas : caderno.angolas;
       var ave = (colecao || []).filter(function (item) { return item.id === atual.id; })[0];
-      miolo = ave
-        ? htmlDetalheAve(ave, atual.grupo)
-        : painelVazio("Ave não encontrada", "Esse identificador não está no caderno.");
-    } else {
-      miolo = htmlLista(atual.grupo);
+      return {
+        animal: null,
+        html: ave
+          ? htmlDetalheAve(ave, atual.grupo)
+          : painelVazio("Ave não encontrada", "Esse identificador não está no caderno."),
+      };
     }
+    if (atual.grupo === "visao") {
+      var cartoes = (caderno.animais || []).map(htmlCartao).join("");
+      return {
+        animal: null,
+        html: htmlMetricas() + '<h2 class="titulo-lista">Animais</h2><div class="grade">' + cartoes + "</div>",
+      };
+    }
+    return { animal: null, html: htmlLista(atual.grupo) };
+  }
 
-    var lugar = [local, responsavel].filter(Boolean).join(" · ");
+  function render() {
+    var fazenda = caderno.fazenda || {};
+    var nome = fazenda.nome || "Rebanho Santa Terezinha";
+    var local = fazenda.local || "";
+    var donos = nomesResponsaveis(fazenda);
+    var atual = rota();
+    var corpo = htmlCorpo(atual);
+    var agora = new Date();
+    document.title = (corpo.animal ? corpo.animal.nome + " · " : "") + nome + (local ? " · " + local : "");
+    var selo = textoSelo(atual, corpo.animal);
     app.classList.remove("carregando");
     app.innerHTML =
-      '<header class="capa"><div class="capa-inner"><div>' +
-      '<p class="olho">Caderno de campo</p><h1>' + esc(nome) + "</h1>" +
-      (lugar ? '<p class="local">' + esc(lugar) + "</p>" : "") +
-      "</div>" + contatoHtml(fazenda.contato) + "</div></header>" +
-      '<main class="miolo" data-pronto="1">' +
-      (atual.tipo === "lista"
-        ? '<ul class="resumo">' + resumo + "</ul>" + '<nav class="abas" aria-label="Categorias">' + abas + "</nav>"
+      '<div class="palco"><div class="moldura">' +
+      '<aside class="coluna">' +
+      '<p class="relogio" id="relogio" data-testid="relogio">' + esc(textoHora(agora)) + "</p>" +
+      '<p class="saudacao" id="saudacao" data-testid="saudacao">' + esc(saudacaoDe(agora)) + "</p>" +
+      '<p class="data-hoje" id="data-hoje" data-testid="data-hoje">' + esc(textoData(agora)) + "</p>" +
+      '<p class="nome-fazenda">' + esc(nome) + "</p>" +
+      (local ? '<p class="local-fazenda">' + esc(local) + "</p>" : "") +
+      (donos.length
+        ? '<p class="papel-donos">Proprietários</p><p class="donos" data-testid="proprietarios">' +
+          donos.map(esc).join("<br>") + "</p>"
         : "") +
-      miolo +
-      "</main>" +
-      '<footer class="rodape"><div class="rodape-inner"><p class="nome-rodape">' + esc(nome) + "</p>" +
-      (lugar ? "<p>" + esc(lugar) + "</p>" : "") +
-      "</div></footer>";
-
-    if (atual.tipo === "lista") {
-      var corrente = app.querySelector('.abas a[aria-current="page"]');
-      if (corrente && corrente.scrollIntoView) {
-        corrente.scrollIntoView({ inline: "center", block: "nearest" });
-      }
+      "<h1 class=\"secao\">" + esc(tituloSecao(atual)) + "</h1>" +
+      (selo ? '<p class="selo-estado"><span class="ponto" aria-hidden="true"></span>' + esc(selo) + "</p>" : "") +
+      contatoHtml(fazenda.contato).replace('class="contato"', 'class="contato-fino"') +
+      "</aside>" +
+      htmlNavegacao(atual, corpo.animal) +
+      '<main class="conteudo" data-pronto="1">' + corpo.html + "</main>" +
+      "</div></div>";
+    var corrente = app.querySelector('.nav-icone a[aria-current="page"]');
+    if (corrente && corrente.scrollIntoView) {
+      corrente.scrollIntoView({ inline: "center", block: "nearest" });
     }
+  }
+
+  function atualizarRelogio() {
+    var agora = new Date();
+    var relogio = document.getElementById("relogio");
+    var saudacao = document.getElementById("saudacao");
+    var dataHoje = document.getElementById("data-hoje");
+    if (relogio) relogio.textContent = textoHora(agora);
+    if (saudacao) saudacao.textContent = saudacaoDe(agora);
+    if (dataHoje) dataHoje.textContent = textoData(agora);
   }
 
   function iniciar(dados) {
@@ -653,12 +878,22 @@
       var atual = rota();
       if (atual.tipo === "animal") {
         var animal = (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0];
-        location.hash = animal ? animal.grupo : "vacas";
+        location.hash = animal ? animal.grupo : "visao";
       } else if (atual.tipo === "ave") {
         location.hash = atual.grupo || "galinhas";
       }
     });
+    document.addEventListener("click", function (evento) {
+      var botao = evento.target.closest ? evento.target.closest("[data-leite]") : null;
+      if (!botao) return;
+      evento.preventDefault();
+      modoLeite = botao.getAttribute("data-leite") || "ultima";
+      var cartao = document.getElementById("cartao-leite");
+      if (cartao) cartao.outerHTML = htmlCartaoLeite();
+    });
     render();
+    atualizarRelogio();
+    window.setInterval(atualizarRelogio, 1000);
   }
 
   fetch("data/animais.json", { cache: "no-store" })

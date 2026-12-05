@@ -1,6 +1,6 @@
-# Rebanho do João
+# Rebanho Santa Terezinha
 
-Caderno do rebanho de João Victor Martins em Jacareí, SP. O site é uma página estática, em português, para mostrar vacas, novilhas e os outros animais a clientes e visitas. Não precisa de servidor: os arquivos abrem no GitHub Pages ou em qualquer hospedagem de arquivos.
+Caderno do rebanho de João Victor Martins e Alexandre de Souza Martins em Jacareí, SP. O site é uma página estática, em português, para mostrar vacas, novilhas e os outros animais a clientes e visitas. Não precisa de servidor: os arquivos abrem no GitHub Pages ou em qualquer hospedagem de arquivos.
 
 Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito — genealogia, galinhas, angola e frangos de peso.
 
@@ -22,14 +22,17 @@ O nome da fazenda e o contato também ficam nesse arquivo:
 
 ```json
 "fazenda": {
-  "nome": "Rebanho do João",
+  "nome": "Rebanho Santa Terezinha",
   "local": "Jacareí, SP",
-  "responsavel": "João Victor Martins",
+  "responsaveis": [
+    "João Victor Martins",
+    "Alexandre de Souza Martins"
+  ],
   "contato": ""
 }
 ```
 
-`contato` vazio aparece como “Contato a definir”. Pode ser telefone, e-mail ou endereço. O nome da fazenda é o título do site: troque `Rebanho do João` pelo nome que quiser usar.
+`contato` vazio aparece como “Contato a definir”. Pode ser telefone, e-mail ou endereço. O nome da fazenda é o título do site. `responsaveis` é a lista de proprietários, na ordem em que devem aparecer.
 
 ### Animal
 

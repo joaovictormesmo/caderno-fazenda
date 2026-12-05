@@ -1,8 +1,11 @@
 {
   "fazenda": {
-    "nome": "Rebanho do João",
+    "nome": "Rebanho Santa Terezinha",
     "local": "Jacareí, SP",
-    "responsavel": "João Victor Martins",
+    "responsaveis": [
+      "João Victor Martins",
+      "Alexandre de Souza Martins"
+    ],
     "contato": ""
   },
   "animais": [
