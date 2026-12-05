@@ -1,0 +1,430 @@
+{
+  "fazenda": {
+    "nome": "Rebanho do João",
+    "local": "Jacareí, SP",
+    "responsavel": "João Victor Martins",
+    "contato": ""
+  },
+  "animais": [
+    {
+      "id": "discreta",
+      "numero": 1,
+      "nome": "Discreta",
+      "grupo": "vacas",
+      "categoria": "Vaca prenhe",
+      "raca": "Girolando",
+      "dataCadastro": "2026-03-15",
+      "dataIA": "2026-05-14",
+      "gestacaoAtual": true,
+      "ordemCria": "1° cria",
+      "pesoKg": 460,
+      "dataPesagem": null,
+      "observacoes": "1° cria | Último parto: 20/03/26 (fêmea) | IA 14/05/26 (Discreto sex) | P.previsto: 22/02/27 | Secar: 20/12/26",
+      "historico": [
+        {
+          "tipo": "parto",
+          "data": "2026-03-20",
+          "sexoCria": "fêmea",
+          "rotulo": "Último parto"
+        },
+        {
+          "tipo": "ia",
+          "data": "2026-05-14",
+          "touro": "Discreto",
+          "anotacao": "sex",
+          "rotulo": "IA"
+        }
+      ],
+      "leite": {
+        "dataParto": "2026-03-20",
+        "pesagens": [
+          { "mes": 1, "kgDia": 18 },
+          { "mes": 2, "kgDia": 18 },
+          { "mes": 3, "kgDia": 17 },
+          { "mes": 4, "kgDia": 16 },
+          { "mes": 5, "kgDia": 15 },
+          { "mes": 6, "kgDia": 14 },
+          { "mes": 7, "kgDia": 12 },
+          { "mes": 8, "kgDia": 11 }
+        ]
+      },
+      "genealogia": {
+        "pai": "",
+        "mae": "",
+        "avoPaterno": "",
+        "avoPaterna": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    },
+    {
+      "id": "solucao",
+      "numero": 2,
+      "nome": "Solução",
+      "grupo": "novilhas",
+      "categoria": "Novilha prenhe",
+      "raca": "Holandesa",
+      "dataCadastro": "2026-05-20",
+      "dataIA": "2026-07-19",
+      "gestacaoAtual": true,
+      "ordemCria": "",
+      "pesoKg": 459,
+      "dataPesagem": "2026-12-03",
+      "observacoes": "Novilha | IA 19/07/26 (Discreto sex) | P.previsto: 29/04/27",
+      "historico": [
+        {
+          "tipo": "ia",
+          "data": "2026-07-19",
+          "touro": "Discreto",
+          "anotacao": "sex",
+          "rotulo": "IA"
+        }
+      ],
+      "leite": null,
+      "genealogia": {
+        "pai": "",
+        "mae": "",
+        "avoPaterno": "",
+        "avoPaterna": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    },
+    {
+      "id": "camponesa",
+      "numero": 3,
+      "nome": "Camponesa",
+      "grupo": "vacas",
+      "categoria": "Vaca prenhe",
+      "raca": "Girolando",
+      "dataCadastro": "2026-06-11",
+      "dataIA": "2026-08-10",
+      "gestacaoAtual": true,
+      "ordemCria": "2° cria",
+      "pesoKg": 460,
+      "dataPesagem": null,
+      "observacoes": "2° cria | Último parto: 29/05/26 (macho) | 1° serviço 19/07/26 (Discreto sex) | 2° IA 10/08/26 (Discreto conv) | P.previsto: 21/05/27 | Secar: 18/03/27",
+      "historico": [
+        {
+          "tipo": "parto",
+          "data": "2026-05-29",
+          "sexoCria": "macho",
+          "rotulo": "Último parto"
+        },
+        {
+          "tipo": "servico",
+          "data": "2026-07-19",
+          "touro": "Discreto",
+          "anotacao": "sex",
+          "rotulo": "1° serviço"
+        },
+        {
+          "tipo": "ia",
+          "data": "2026-08-10",
+          "touro": "Discreto",
+          "anotacao": "conv",
+          "rotulo": "2° IA"
+        }
+      ],
+      "leite": {
+        "dataParto": "2026-05-29",
+        "pesagens": [
+          { "mes": 1, "kgDia": 22 },
+          { "mes": 2, "kgDia": 20 },
+          { "mes": 3, "kgDia": 18 },
+          { "mes": 4, "kgDia": 16 },
+          { "mes": 5, "kgDia": 15 },
+          { "mes": 6, "kgDia": 14 }
+        ]
+      },
+      "genealogia": {
+        "pai": "",
+        "mae": "",
+        "avoPaterno": "",
+        "avoPaterna": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    },
+    {
+      "id": "receita",
+      "numero": 4,
+      "nome": "Receita",
+      "grupo": "vacas",
+      "categoria": "Vaca vazia",
+      "raca": "Holandesa",
+      "dataCadastro": "2026-07-26",
+      "dataIA": "2026-09-24",
+      "gestacaoAtual": false,
+      "ordemCria": "1° cria",
+      "pesoKg": 460,
+      "dataPesagem": null,
+      "observacoes": "1° cria | Último parto: 29/07/26 (fêmea) | IA 31/08/26 (Noé sex) | IA 24/09/26 (Clarity sex je) | Absorveu feto | Cio 10/11/26 | Status: Vazia",
+      "historico": [
+        {
+          "tipo": "parto",
+          "data": "2026-07-29",
+          "sexoCria": "fêmea",
+          "rotulo": "Último parto"
+        },
+        {
+          "tipo": "ia",
+          "data": "2026-08-31",
+          "touro": "Noé",
+          "anotacao": "sex",
+          "rotulo": "IA"
+        },
+        {
+          "tipo": "ia",
+          "data": "2026-09-24",
+          "touro": "Clarity",
+          "anotacao": "sex je",
+          "rotulo": "IA"
+        },
+        {
+          "tipo": "nota",
+          "rotulo": "Absorveu feto"
+        },
+        {
+          "tipo": "cio",
+          "data": "2026-11-10",
+          "rotulo": "Cio"
+        }
+      ],
+      "leite": {
+        "dataParto": "2026-07-29",
+        "pesagens": [
+          { "mes": 1, "kgDia": 12 },
+          { "mes": 2, "kgDia": 8 },
+          { "mes": 3, "kgDia": 6 },
+          { "mes": 4, "kgDia": 3 }
+        ]
+      },
+      "genealogia": {
+        "pai": "",
+        "mae": "",
+        "avoPaterno": "",
+        "avoPaterna": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    },
+    {
+      "id": "legitima",
+      "numero": 5,
+      "nome": "Legítima",
+      "grupo": "vacas",
+      "categoria": "Vaca prenhe",
+      "raca": "Girolando",
+      "dataCadastro": "2026-08-15",
+      "dataIA": "2026-10-14",
+      "gestacaoAtual": true,
+      "ordemCria": "2° cria",
+      "pesoKg": 460,
+      "dataPesagem": null,
+      "observacoes": "2° cria | Último parto: 04/08/26 (macho) | IA 24/09/26 (Clarity sex) | IA 14/10/26 (Clarity sex) | P.previsto: 25/07/27 | Secar: 22/05/27",
+      "historico": [
+        {
+          "tipo": "parto",
+          "data": "2026-08-04",
+          "sexoCria": "macho",
+          "rotulo": "Último parto"
+        },
+        {
+          "tipo": "ia",
+          "data": "2026-09-24",
+          "touro": "Clarity",
+          "anotacao": "sex",
+          "rotulo": "IA"
+        },
+        {
+          "tipo": "ia",
+          "data": "2026-10-14",
+          "touro": "Clarity",
+          "anotacao": "sex",
+          "rotulo": "IA"
+        }
+      ],
+      "leite": {
+        "dataParto": "2026-08-04",
+        "pesagens": [
+          { "mes": 1, "kgDia": 18 },
+          { "mes": 2, "kgDia": 14 },
+          { "mes": 3, "kgDia": 15 }
+        ]
+      },
+      "genealogia": {
+        "pai": "",
+        "mae": "",
+        "avoPaterno": "",
+        "avoPaterna": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    },
+    {
+      "id": "evidencia",
+      "numero": 6,
+      "nome": "Evidência",
+      "grupo": "vacas",
+      "categoria": "Vaca prenhe",
+      "raca": "Holandesa",
+      "dataCadastro": "2026-07-30",
+      "dataIA": "2026-09-28",
+      "gestacaoAtual": true,
+      "ordemCria": "1° cria",
+      "pesoKg": 460,
+      "dataPesagem": null,
+      "observacoes": "1° cria | Último parto: 21/08/26 (macho) | IA 28/09/26 (Noé sex) | P.previsto: 09/07/27 | Secar: 06/05/27",
+      "historico": [
+        {
+          "tipo": "parto",
+          "data": "2026-08-21",
+          "sexoCria": "macho",
+          "rotulo": "Último parto"
+        },
+        {
+          "tipo": "ia",
+          "data": "2026-09-28",
+          "touro": "Noé",
+          "anotacao": "sex",
+          "rotulo": "IA"
+        }
+      ],
+      "leite": {
+        "dataParto": "2026-08-21",
+        "pesagens": [
+          { "mes": 1, "kgDia": 12 },
+          { "mes": 2, "kgDia": 8 },
+          { "mes": 3, "kgDia": 6 }
+        ]
+      },
+      "genealogia": {
+        "pai": "",
+        "mae": "",
+        "avoPaterno": "",
+        "avoPaterna": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    },
+    {
+      "id": "honesta",
+      "numero": 7,
+      "nome": "Honesta",
+      "grupo": "novilhas",
+      "categoria": "Novilha",
+      "raca": "",
+      "dataCadastro": "2026-12-03",
+      "dataIA": null,
+      "gestacaoAtual": false,
+      "ordemCria": "",
+      "pesoKg": 222,
+      "dataPesagem": "2026-12-03",
+      "observacoes": "Peso registrado em 03/12/26 | Raça e IA a preencher",
+      "historico": [],
+      "leite": null,
+      "genealogia": {
+        "pai": "",
+        "mae": "",
+        "avoPaterno": "",
+        "avoPaterna": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    },
+    {
+      "id": "harmonia",
+      "numero": 8,
+      "nome": "Harmonia",
+      "grupo": "novilhas",
+      "categoria": "Novilha",
+      "raca": "",
+      "dataCadastro": "2026-12-03",
+      "dataIA": null,
+      "gestacaoAtual": false,
+      "ordemCria": "",
+      "pesoKg": 100,
+      "dataPesagem": "2026-12-03",
+      "observacoes": "Peso registrado em 03/12/26 | Raça e IA a preencher",
+      "historico": [],
+      "leite": null,
+      "genealogia": {
+        "pai": "",
+        "mae": "",
+        "avoPaterno": "",
+        "avoPaterna": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    },
+    {
+      "id": "boi",
+      "numero": null,
+      "nome": "Boi (sem nome)",
+      "grupo": "bois",
+      "categoria": "Boi",
+      "raca": "",
+      "dataCadastro": null,
+      "dataIA": null,
+      "gestacaoAtual": false,
+      "ordemCria": "",
+      "pesoKg": 180,
+      "dataPesagem": "2026-12-03",
+      "observacoes": "",
+      "historico": [],
+      "leite": null,
+      "genealogia": {
+        "pai": "",
+        "mae": "",
+        "avoPaterno": "",
+        "avoPaterna": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    },
+    {
+      "id": "bezerro",
+      "numero": null,
+      "nome": "Bezerro (sem nome)",
+      "grupo": "bezerros",
+      "categoria": "Bezerro",
+      "raca": "",
+      "dataCadastro": null,
+      "dataIA": null,
+      "gestacaoAtual": false,
+      "ordemCria": "",
+      "pesoKg": 95,
+      "dataPesagem": "2026-12-03",
+      "observacoes": "",
+      "historico": [],
+      "leite": null,
+      "genealogia": {
+        "pai": "",
+        "mae": "",
+        "avoPaterno": "",
+        "avoPaterna": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    }
+  ],
+  "galinhas": [],
+  "angolas": [],
+  "frangosDePeso": {
+    "quantidade": null,
+    "pesoMedioKg": null,
+    "idade": null,
+    "preco": null
+  }
+}

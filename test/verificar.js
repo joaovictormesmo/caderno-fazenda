@@ -1,0 +1,170 @@
+const fs = require("fs");
+const path = require("path");
+const calc = require("../js/calculos.js");
+
+const raiz = path.join(__dirname, "..");
+const dados = JSON.parse(fs.readFileSync(path.join(raiz, "data/animais.json"), "utf8"));
+const html = fs.readFileSync(path.join(raiz, "index.html"), "utf8");
+const app = fs.readFileSync(path.join(raiz, "js/app.js"), "utf8");
+const css = fs.readFileSync(path.join(raiz, "css/estilos.css"), "utf8");
+const jsonBruto = fs.readFileSync(path.join(raiz, "data/animais.json"), "utf8");
+
+let ok = 0;
+let falhas = 0;
+
+function assert(cond, msg) {
+  if (!cond) {
+    falhas += 1;
+    console.error("FALHOU:", msg);
+  } else {
+    ok += 1;
+  }
+}
+
+function utcAdd(iso, dias) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() + dias);
+  return dt.toISOString().slice(0, 10);
+}
+
+function utcDiff(de, ate) {
+  const [ay, am, ad] = de.split("-").map(Number);
+  const [by, bm, bd] = ate.split("-").map(Number);
+  return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000);
+}
+
+const porId = Object.fromEntries(dados.animais.map((animal) => [animal.id, animal]));
+const hoje = new Date(2026, 11, 5);
+
+assert(dados.animais.length === 10, "10 animais");
+assert(
+  JSON.stringify(dados.animais.map((a) => a.nome).sort()) ===
+    JSON.stringify(
+      [
+        "Bezerro (sem nome)",
+        "Boi (sem nome)",
+        "Camponesa",
+        "Discreta",
+        "Evidência",
+        "Harmonia",
+        "Honesta",
+        "Legítima",
+        "Receita",
+        "Solução",
+      ].sort()
+    ),
+  "nomes"
+);
+
+assert(dados.fazenda.nome === "Rebanho do João", "nome da fazenda");
+assert(dados.fazenda.local === "Jacareí, SP", "local");
+assert(dados.fazenda.responsavel === "João Victor Martins", "responsável");
+assert(dados.fazenda.contato === "", "contato em branco");
+assert(Array.isArray(dados.galinhas) && dados.galinhas.length === 0, "galinhas vazias");
+assert(Array.isArray(dados.angolas) && dados.angolas.length === 0, "angolas vazias");
+assert(dados.frangosDePeso.quantidade === null, "frangos quantidade");
+assert(dados.frangosDePeso.pesoMedioKg === null, "frangos peso");
+assert(dados.frangosDePeso.idade === null, "frangos idade");
+assert(dados.frangosDePeso.preco === null, "frangos preço");
+assert(!/AgroBrasil|Despesa|gestão financeira|financeiro|R\$/.test(jsonBruto), "sem financeiro");
+
+const chavesGene = ["pai", "mae", "avoPaterno", "avoPaterna", "avoMaterno", "avoMaterna"];
+for (const animal of dados.animais) {
+  assert(JSON.stringify(Object.keys(animal.genealogia)) === JSON.stringify(chavesGene), "chaves " + animal.id);
+  for (const chave of chavesGene) assert(animal.genealogia[chave] === "", animal.id + " " + chave);
+  assert(animal.foto === "", "foto " + animal.id);
+}
+
+const pesos = {
+  discreta: [460, null],
+  solucao: [459, "2026-12-03"],
+  camponesa: [460, null],
+  receita: [460, null],
+  legitima: [460, null],
+  evidencia: [460, null],
+  honesta: [222, "2026-12-03"],
+  harmonia: [100, "2026-12-03"],
+  boi: [180, "2026-12-03"],
+  bezerro: [95, "2026-12-03"],
+};
+for (const [id, [peso, data]] of Object.entries(pesos)) {
+  assert(porId[id].pesoKg === peso, "peso " + id);
+  assert(porId[id].dataPesagem === data, "data pesagem " + id);
+}
+
+assert(porId.honesta.raca === "" && porId.harmonia.raca === "", "raça em branco");
+assert(porId.honesta.dataIA === null && porId.harmonia.dataIA === null, "IA em branco");
+assert(porId.boi.numero === null && porId.bezerro.numero === null, "sem número");
+assert(porId.boi.grupo === "bois" && porId.bezerro.grupo === "bezerros", "grupos jovens");
+
+const gestacoes = {
+  discreta: { ia: "2026-05-14", parto: "2027-02-22", secagem: "2026-12-20", touro: "Discreto", rotulo: "IA" },
+  solucao: { ia: "2026-07-19", parto: "2027-04-29", secagem: "2027-02-24", touro: "Discreto", rotulo: "IA" },
+  camponesa: { ia: "2026-08-10", parto: "2027-05-21", secagem: "2027-03-18", touro: "Discreto", rotulo: "2° IA" },
+  legitima: { ia: "2026-10-14", parto: "2027-07-25", secagem: "2027-05-22", touro: "Clarity", rotulo: "IA" },
+  evidencia: { ia: "2026-09-28", parto: "2027-07-09", secagem: "2027-05-06", touro: "Noé", rotulo: "IA" },
+};
+
+for (const [id, esperado] of Object.entries(gestacoes)) {
+  const animal = porId[id];
+  const datas = calc.datasReprodutivas(animal, hoje);
+  assert(calc.emGestacao(animal), "gestação " + id);
+  assert(calc.paraISO(datas.parto) === esperado.parto, "parto " + id + " " + calc.paraISO(datas.parto));
+  assert(calc.paraISO(datas.secagem) === esperado.secagem, "secagem " + id);
+  assert(calc.paraISO(datas.retorno) === utcAdd(esperado.ia, 21), "retorno " + id);
+  assert(calc.paraISO(datas.parto) === utcAdd(esperado.ia, 284), "formula parto " + id);
+  assert(calc.paraISO(datas.secagem) === utcAdd(esperado.parto, -64), "formula secagem " + id);
+  assert(datas.dias === utcDiff("2026-12-05", esperado.parto), "dias " + id + " " + datas.dias);
+  assert(datas.dias > 64, "ainda em gestação " + id);
+  assert(calc.statusReprodutivo(animal, hoje) === "Gestação", "status " + id);
+  const touro = calc.touroDaGestacao(animal);
+  assert(touro && touro.nome === esperado.touro && touro.data === esperado.ia, "touro " + id);
+  assert(touro.rotulo === esperado.rotulo, "rótulo touro " + id);
+}
+
+assert(
+  porId.camponesa.historico.some((e) => e.rotulo === "1° serviço" && e.data === "2026-07-19" && e.touro === "Discreto"),
+  "serviço anterior da Camponesa"
+);
+assert(
+  porId.legitima.historico.some((e) => e.data === "2026-09-24" && e.touro === "Clarity"),
+  "IA anterior da Legítima"
+);
+
+assert(porId.receita.gestacaoAtual === false, "receita sem gestação");
+assert(calc.datasReprodutivas(porId.receita, hoje) === null, "receita sem datas");
+assert(calc.touroDaGestacao(porId.receita) === null, "receita sem pai de cria");
+assert(calc.statusReprodutivo(porId.receita, hoje) === "Vazia", "receita vazia");
+assert(utcAdd("2026-09-24", 284) === "2027-07-05", "data que não pode aparecer como parto da Receita");
+assert(/Absorveu feto/.test(porId.receita.observacoes), "observação da Receita");
+assert(calc.statusReprodutivo(porId.honesta, hoje) === "", "honesta sem status");
+assert(calc.statusReprodutivo(porId.boi, hoje) === "", "boi sem status");
+
+const leites = {
+  discreta: [18, 18, 17, 16, 15, 14, 12, 11],
+  camponesa: [22, 20, 18, 16, 15, 14],
+  legitima: [18, 14, 15],
+  evidencia: [12, 8, 6],
+  receita: [12, 8, 6, 3],
+};
+for (const [id, serie] of Object.entries(leites)) {
+  const pesagens = porId[id].leite.pesagens;
+  assert(JSON.stringify(pesagens.map((p) => p.kgDia)) === JSON.stringify(serie), "leite " + id);
+  const resumo = calc.resumoLeite(pesagens);
+  const media = serie.reduce((a, b) => a + b, 0) / serie.length;
+  assert(resumo.pico === Math.max(...serie), "pico " + id);
+  assert(Math.abs(resumo.media - media) < 1e-9, "média " + id);
+}
+assert(porId.solucao.leite === null && porId.honesta.leite === null, "novilha sem leite");
+assert(porId.boi.leite === null && porId.bezerro.leite === null, "jovens sem leite");
+
+assert(!/<(?:script|link)[^>]+(?:src|href)=["']\//.test(html), "HTML com caminhos relativos");
+assert(html.includes('href="css/estilos.css"'), "css relativo");
+assert(html.includes('src="js/app.js"'), "js relativo");
+assert(app.includes('fetch("data/animais.json"'), "json relativo");
+assert(!/src=["']\//.test(app) && !/href=["']\//.test(css), "sem raiz absoluta no js/css");
+assert(html.includes('lang="pt-BR"'), "idioma");
+
+console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
+process.exit(falhas ? 1 : 0);

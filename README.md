@@ -1,1 +1,182 @@
-# caderno-fazenda
+# Rebanho do João
+
+Caderno do rebanho de João Victor Martins em Jacareí, SP. O site é uma página estática, em português, para mostrar vacas, novilhas e os outros animais a clientes e visitas. Não precisa de servidor: os arquivos abrem no GitHub Pages ou em qualquer hospedagem de arquivos.
+
+Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito — genealogia, galinhas, angola e frangos de peso.
+
+## Ver no computador
+
+Na pasta do projeto:
+
+```bash
+python3 -m http.server 8765
+```
+
+Abra `http://127.0.0.1:8765/`. Abrir o `index.html` direto no navegador não carrega o JSON.
+
+## Onde editar
+
+Tudo que muda no dia a dia está em [`data/animais.json`](data/animais.json). Não é preciso mexer no HTML, no CSS ou no JavaScript para incluir um animal, corrigir um peso ou preencher a genealogia.
+
+O nome da fazenda e o contato também ficam nesse arquivo:
+
+```json
+"fazenda": {
+  "nome": "Rebanho do João",
+  "local": "Jacareí, SP",
+  "responsavel": "João Victor Martins",
+  "contato": ""
+}
+```
+
+`contato` vazio aparece como “Contato a definir”. Pode ser telefone, e-mail ou endereço. O nome da fazenda é o título do site: troque `Rebanho do João` pelo nome que quiser usar.
+
+### Animal
+
+Cada animal do rebanho é um objeto na lista `animais`. Campos:
+
+| Campo | O que é |
+| --- | --- |
+| `id` | Identificador curto, sem espaço nem acento, usado no link. Exemplo: `discreta`. |
+| `numero` | Número do cadastro, ou `null`. |
+| `nome` | Nome que aparece no cartão. |
+| `grupo` | `vacas`, `novilhas`, `bezerros` ou `bois`. Define a aba. |
+| `categoria` | Texto do cadastro, por exemplo `Vaca prenhe` ou `Novilha`. |
+| `raca` | Raça, ou `""` se ainda não foi lançada. |
+| `dataCadastro` | Data `aaaa-mm-dd`, ou `null`. |
+| `dataIA` | Data da inseminação que vale para o cálculo, ou `null`. |
+| `gestacaoAtual` | `true` se essa IA é uma gestação em andamento. `false` cancela a previsão de parto mesmo que `dataIA` esteja preenchida. É o caso da Receita, que absorveu o feto. |
+| `ordemCria` | Texto do cadastro, como `1° cria`, ou `""`. |
+| `pesoKg` | Peso em kg, ou `null`. |
+| `dataPesagem` | Data da pesagem `aaaa-mm-dd`, ou `null` quando o peso só está no cadastro, sem data. |
+| `observacoes` | Texto original do cadastro. |
+| `historico` | Partos, cios e inseminações, um por um. |
+| `leite` | Pesagens de leite, ou `null`. |
+| `genealogia` | Pai, mãe e quatro avós. `""` deixa o espaço em branco. |
+| `foto` | Caminho relativo, por exemplo `fotos/discreta.jpg`, ou `""`. |
+
+Modelo para um animal novo:
+
+```json
+{
+  "id": "nova",
+  "numero": 9,
+  "nome": "Nome",
+  "grupo": "vacas",
+  "categoria": "Vaca prenhe",
+  "raca": "",
+  "dataCadastro": null,
+  "dataIA": null,
+  "gestacaoAtual": false,
+  "ordemCria": "",
+  "pesoKg": null,
+  "dataPesagem": null,
+  "observacoes": "",
+  "historico": [],
+  "leite": null,
+  "genealogia": {
+    "pai": "",
+    "mae": "",
+    "avoPaterno": "",
+    "avoPaterna": "",
+    "avoMaterno": "",
+    "avoMaterna": ""
+  },
+  "foto": ""
+}
+```
+
+Depois de salvar o JSON, atualize a página. Não precisa gerar outro arquivo.
+
+### Datas de reprodução
+
+O navegador calcula, no dia em que a página é aberta:
+
+- 21 dias pós IA = data de IA + 21
+- previsão de parto = data de IA + 284
+- data da secagem = previsão de parto − 64
+- dias até o parto = previsão − hoje
+
+O status segue a mesma regra do cadastro: **Vazia** quando a categoria contém “vazia” ou `gestacaoAtual` é `false`; **Parto realizado** se a previsão já passou; **Secagem / Próximo parto** quando faltam 64 dias ou menos; **Gestação** no restante. Sem data de IA, o status fica em branco.
+
+O touro escrito na inseminação é o pai da cria em gestação, não o pai da vaca. Ele só entra nessa legenda quando `gestacaoAtual` é `true` e a data do evento é a mesma de `dataIA`. Na genealogia, pai e mãe continuam sendo os pais do próprio animal.
+
+### Leite
+
+`leite` guarda o parto da lactação e a pesagem de cada mês, em kg/dia:
+
+```json
+"leite": {
+  "dataParto": "2026-03-20",
+  "pesagens": [
+    { "mes": 1, "kgDia": 18 },
+    { "mes": 2, "kgDia": 18 }
+  ]
+}
+```
+
+O pico e a média são calculados só com os meses lançados. Sem pesagem, use `null`.
+
+### Fotos
+
+Crie a pasta `fotos`, coloque o arquivo e preencha `foto` com o caminho relativo, por exemplo `fotos/discreta.jpg`. Vazio mostra o espaço “Sem foto”.
+
+### Galinhas, angola e frangos
+
+Não há aves no cadastro. As listas começam vazias:
+
+```json
+"galinhas": [],
+"angolas": []
+```
+
+Para lançar uma ave:
+
+```json
+{
+  "id": "galinha-1",
+  "nome": "",
+  "quantidade": null,
+  "raca": "",
+  "observacoes": "",
+  "foto": ""
+}
+```
+
+Frangos de peso são um lote à venda, não um animal. Os quatro campos ficam `null` até serem preenchidos:
+
+```json
+"frangosDePeso": {
+  "quantidade": null,
+  "pesoMedioKg": null,
+  "idade": null,
+  "preco": null
+}
+```
+
+`preco` pode ser um número em reais (`18.5`) ou um texto. `idade` pode ser um texto, como `"42 dias"`.
+
+### O que este site não mostra
+
+A aba de gestão financeira da planilha não entra aqui. Não coloque senha, dado bancário ou outra informação particular no JSON: o arquivo vai para o site público.
+
+## Publicar no GitHub Pages
+
+Os caminhos de CSS, JavaScript e dados são relativos, então o site funciona em `https://joaovictormesmo.github.io/caderno-fazenda/`.
+
+1. Envie a pasta para o branch `main`.
+2. No GitHub, abra **Settings → Pages**.
+3. Em **Build and deployment**, escolha **Deploy from a branch**.
+4. Branch `main`, pasta **/ (root)**, e salve.
+
+O endereço fica `https://joaovictormesmo.github.io/caderno-fazenda/`. A primeira publicação pode levar um ou dois minutos. Repositório privado às vezes não publica no plano gratuito; o repositório precisa estar público, ou em um plano que libere Pages em repositório privado.
+
+Não é preciso alterar a visibilidade por este arquivo. Quem administra o repositório faz isso em **Settings → General → Danger zone**, se ainda não estiver público.
+
+## Conferir os cálculos
+
+```bash
+node test/verificar.js
+```
+
+O teste confere os 10 animais, os pesos, as datas da planilha e que genealogia, galinhas, angola e frangos seguem em branco.
