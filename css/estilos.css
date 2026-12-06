@@ -41,6 +41,13 @@
   --sombra: 0 24px 60px rgba(70, 60, 45, 0.08);
   --fonte: "Outfit", "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
   --raio: 22px;
+  --dur-rapida: 180ms;
+  --dur: 240ms;
+  --dur-entrar: 320ms;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-entrar: cubic-bezier(0.22, 1, 0.36, 1);
+  --revelar-deslocamento: 20px;
+  --revelar-passo: 40ms;
 }
 
 *,
@@ -236,6 +243,7 @@ button {
 }
 
 .nav-icone a {
+  position: relative;
   width: 44px;
   height: 44px;
   flex: 0 0 auto;
@@ -243,12 +251,38 @@ button {
   display: grid;
   place-items: center;
   color: #b0aaa4;
+  z-index: 0;
+}
+
+.nav-icone a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(60, 50, 40, 0.06);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+  z-index: 0;
 }
 
 .nav-icone a[aria-current="page"] {
-  background: #fff;
   color: var(--tinta);
-  box-shadow: 0 4px 14px rgba(60, 50, 40, 0.06);
+}
+
+.nav-icone a[aria-current="page"]::after {
+  opacity: 1;
+}
+
+.nav-icone a svg {
+  position: relative;
+  z-index: 1;
+  opacity: 0.72;
+  transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+
+.nav-icone a[aria-current="page"] svg {
+  opacity: 1;
 }
 
 .contato-fino {
@@ -354,6 +388,8 @@ button {
 }
 
 .interruptor {
+  position: relative;
+  z-index: 0;
   min-height: 28px;
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
@@ -361,11 +397,31 @@ button {
   font-size: 0.68rem;
   font-weight: 500;
   letter-spacing: 0.08em;
+  background: transparent;
+}
+
+.interruptor::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+  z-index: 0;
+}
+
+.interruptor span {
+  position: relative;
+  z-index: 1;
 }
 
 .interruptor[aria-pressed="true"] {
-  background: #fff;
   color: var(--tinta);
+}
+
+.interruptor[aria-pressed="true"]::before {
+  opacity: 1;
 }
 
 .barras-finas {
@@ -400,7 +456,6 @@ button {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  overflow: hidden;
 }
 
 .foto {
@@ -631,10 +686,21 @@ button {
 .voltar {
   display: inline-flex;
   align-items: center;
+  gap: 0.35rem;
   min-height: 44px;
   width: fit-content;
   color: var(--mudo);
   font-weight: 500;
+}
+
+.voltar::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateX(0) rotate(45deg);
+  transition: transform var(--dur) var(--ease);
 }
 
 .cabeca-ficha {
@@ -1004,9 +1070,162 @@ button {
   }
 }
 
+.metrica,
+.cartao {
+  position: relative;
+}
+
+.metrica::after,
+.cartao::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  border: 1px solid rgba(217, 132, 74, 0.55);
+  box-shadow: 0 14px 32px rgba(70, 50, 30, 0.12);
+  transition: opacity var(--dur) var(--ease);
+  z-index: 3;
+}
+
+.cartao,
+.metrica,
+.interruptor,
+.nav-icone a,
+.voltar {
+  transition: transform var(--dur) var(--ease);
+}
+
+.interruptor:active,
+.nav-icone a:active,
+.voltar:active {
+  transform: scale(0.97);
+}
+
+.cartao:focus-visible,
+.metrica:focus-visible {
+  transform: translateY(-4px);
+}
+
+.cartao:focus-visible::after,
+.metrica:focus-visible::after {
+  opacity: 1;
+}
+
+.js-revelar .revelar.aguardando {
+  opacity: 0;
+  transform: translateY(var(--revelar-deslocamento));
+}
+
+.js-revelar .revelar.aguardando.visivel {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-entrar) var(--ease-entrar),
+    transform var(--dur-entrar) var(--ease-entrar);
+  transition-delay: calc(var(--revelar-i, 0) * var(--revelar-passo));
+}
+
+.conteudo.entrando {
+  animation: entrar-vista var(--dur) var(--ease-entrar);
+}
+
+.conteudo.saindo {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity var(--dur-rapida) var(--ease),
+    transform var(--dur-rapida) var(--ease);
+}
+
+@keyframes entrar-vista {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (hover: hover) {
+  .cartao:hover,
+  .metrica:hover {
+    transform: translateY(-4px);
+  }
+
+  .cartao:hover::after,
+  .metrica:hover::after {
+    opacity: 1;
+  }
+
+  .nav-icone a:hover::after,
+  .interruptor:hover::before {
+    opacity: 1;
+  }
+
+  .nav-icone a:hover svg {
+    opacity: 1;
+    transform: rotate(-8deg);
+  }
+
+  .voltar:hover::before {
+    transform: translateX(-3px) rotate(45deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .conteudo,
+  .conteudo.entrando,
+  .conteudo.saindo,
+  .revelar,
+  .revelar.visivel,
+  .revelar.aguardando,
+  .cartao,
+  .metrica,
+  .interruptor,
+  .nav-icone a,
+  .nav-icone a svg,
+  .voltar,
+  .voltar::before,
+  .cartao::after,
+  .metrica::after,
+  .interruptor::before,
+  .nav-icone a::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .revelar,
+  .revelar.aguardando,
+  .conteudo,
+  .conteudo.saindo,
+  .nav-icone a svg {
+    opacity: 1 !important;
+  }
+
+  .cartao::after,
+  .metrica::after,
+  .interruptor::before,
+  .nav-icone a::after {
+    opacity: 0 !important;
+  }
+
+  .interruptor[aria-pressed="true"]::before,
+  .nav-icone a[aria-current="page"]::after {
+    opacity: 1 !important;
+  }
+
+  .voltar::before {
+    transform: rotate(45deg) !important;
   }
 }
 
