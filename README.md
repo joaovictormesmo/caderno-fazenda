@@ -2,7 +2,7 @@
 
 Caderno do rebanho de João Victor Martins e Alexandre de Souza Martins em Jacareí, SP. O site é uma página estática, em português, para mostrar vacas, novilhas e os outros animais a clientes e visitas. Não precisa de servidor: os arquivos abrem no GitHub Pages ou em qualquer hospedagem de arquivos.
 
-Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito — genealogia, galinhas, angola e frangos de peso.
+Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito — o lado materno da genealogia, galinhas, angola e frangos de peso.
 
 ## Ver no computador
 
@@ -55,7 +55,7 @@ Cada animal do rebanho é um objeto na lista `animais`. Campos:
 | `observacoes` | Texto original do cadastro. |
 | `historico` | Partos, cios e inseminações, um por um. |
 | `leite` | Pesagens de leite, ou `null`. |
-| `genealogia` | Pai, mãe e quatro avós. `""` deixa o espaço em branco. |
+| `genealogia` | `touro` aponta para um item de `touros`. Mãe e avós maternos ficam `""`. |
 | `foto` | Caminho relativo, por exemplo `fotos/discreta.jpg`, ou `""`. |
 
 Modelo para um animal novo:
@@ -78,10 +78,8 @@ Modelo para um animal novo:
   "historico": [],
   "leite": null,
   "genealogia": {
-    "pai": "",
+    "touro": "",
     "mae": "",
-    "avoPaterno": "",
-    "avoPaterna": "",
     "avoMaterno": "",
     "avoMaterna": ""
   },
@@ -184,4 +182,4 @@ Não é preciso alterar a visibilidade por este arquivo. Quem administra o repos
 node test/verificar.js
 ```
 
-O teste confere os 10 animais, os pesos, as datas da planilha e que genealogia, galinhas, angola e frangos seguem em branco.
+O teste confere os 10 animais, os pesos, as datas da planilha, os touros confirmados e que galinhas, angola e frangos seguem em branco.
