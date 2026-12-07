@@ -152,6 +152,7 @@
     } else if (status === "Vazia") {
       extra = '<p class="prev">Sem previsão de parto</p>';
     }
+    extra += htmlLinhaDl(animal, hoje);
     return (
       '<a class="cartao" data-animal="' + esc(animal.id) + '" href="#animal/' + encodeURIComponent(animal.id) + '">' +
       '<div class="foto">' + brinco + (srcSegura(animal.foto)
@@ -320,6 +321,86 @@
     return '<h3>Histórico reprodutivo</h3><ol class="linha-do-tempo">' + itens + "</ol>" + sigla;
   }
 
+  function formatarMedia(valor) {
+    return Number(valor).toLocaleString("pt-BR", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 3,
+    });
+  }
+
+  function htmlLinhaDl(animal, hoje) {
+    var dl = C.diasEmLactacao(animal, hoje);
+    if (!dl) return "";
+    if (dl.tipo === "seca") return '<p class="dl">Seca</p>';
+    if (dl.tipo === "sem-data") return '<p class="dl" data-testid="dl-card">D.L — informar data do parto</p>';
+    var texto = "D.L " + dl.dias + (dl.dias === 1 ? " dia" : " dias");
+    return '<p class="dl" data-testid="dl-card">' + esc(texto) + "</p>";
+  }
+
+  function htmlStatDl(animal) {
+    var dl = C.diasEmLactacao(animal, new Date());
+    if (dl && dl.tipo === "lactacao") {
+      return '<div data-testid="dl-grafico"><span>D.L</span><strong>' + esc(String(dl.dias)) + "</strong> dias</div>";
+    }
+    if (dl && dl.tipo === "seca") return '<div><span>D.L</span><strong>Seca</strong></div>';
+    if (dl && dl.tipo === "sem-data") return '<div><span>D.L</span><strong>—</strong></div>';
+    return "<div><span>Pesagens</span><strong>" + esc(String((animal.leite && animal.leite.pesagens || []).length)) + "</strong></div>";
+  }
+
+  function notaLactacao(animal, leite) {
+    var dl = C.diasEmLactacao(animal, new Date());
+    var parto = leite && leite.dataParto ? " Parto desta lactação: " + C.formatarData(leite.dataParto) + "." : "";
+    if (dl && dl.tipo === "lactacao") {
+      return "D.L " + dl.dias + " dias, de hoje até o parto." + parto +
+        " Os pontos são as pesagens já lançadas, em kg/dia.";
+    }
+    if (dl && dl.tipo === "sem-data") {
+      return "D.L — informar data do parto." + parto;
+    }
+    if (dl && dl.tipo === "seca") return "Vaca seca: sem dias em lactação." + parto;
+    return "Pesagens lançadas, em kg/dia." + parto;
+  }
+
+  function htmlProducaoRebanho(animais, hoje) {
+    var rebanho = C.producaoRebanho(animais, hoje);
+    var numero = rebanho ? esc(numeroPt(rebanho.kg)) + "<small>kg</small>" : traco();
+    var sub = rebanho
+      ? "Estimativa do rebanho em lactação: média de cada vaca × D.L · " + rebanho.n + (rebanho.n === 1 ? " vaca" : " vacas")
+      : "Sem estimativa: nenhuma vaca em lactação com pesagem e data de parto";
+    return '<article class="metrica" data-testid="producao-rebanho"><p class="rotulo">Produção acumulada</p>' +
+      '<p class="numero">' + numero + "</p><p class=\"sub\">" + esc(sub) + "</p></article>";
+  }
+
+  function htmlLactacao(animal) {
+    var dl = C.diasEmLactacao(animal, new Date());
+    if (!dl) return "";
+    var numero = "—";
+    var sub = "informar data do parto";
+    if (dl.tipo === "seca") {
+      numero = "Seca";
+      sub = "Sem lactação em curso";
+    } else if (dl.tipo === "lactacao") {
+      numero = esc(String(dl.dias)) + "<small>" + (dl.dias === 1 ? "dia" : "dias") + "</small>";
+      sub = "desde o parto em " + C.formatarData(dl.dataParto);
+    }
+    var acum = C.producaoAcumulada(animal, new Date());
+    var cardAcum;
+    if (dl.tipo === "seca") {
+      cardAcum = '<article class="metrica"><p class="rotulo">Produção acumulada</p><p class="numero">—</p><p class="sub">Vaca seca, sem estimativa</p></article>';
+    } else if (!acum) {
+      cardAcum = '<article class="metrica" data-testid="producao-acumulada"><p class="rotulo">Produção acumulada</p><p class="numero">—</p><p class="sub">Estimativa indisponível sem pesagem ou sem data de parto</p></article>';
+    } else {
+      cardAcum = '<article class="metrica" data-testid="producao-acumulada"><p class="rotulo">Produção acumulada</p>' +
+        '<p class="numero">' + esc(numeroPt(acum.kg)) + "<small>kg</small></p>" +
+        '<p class="sub">Estimativa arredondada: média ' + esc(formatarMedia(acum.media)) +
+        " kg/dia × D.L " + acum.dias + " dias</p></article>";
+    }
+    return '<section class="metricas" data-testid="lactacao">' +
+      '<article class="metrica" data-testid="dias-lactacao"><p class="rotulo">Dias em lactação (D.L)</p>' +
+      '<p class="numero">' + numero + "</p><p class=\"sub\">" + esc(sub) + "</p></article>" +
+      cardAcum + "</section>";
+  }
+
   function htmlGrafico(animal) {
     var leite = animal.leite;
     var pesagens = leite && leite.pesagens ? leite.pesagens.slice().sort(function (a, b) {
@@ -385,19 +466,18 @@
 
     var linhasTabela = pesagens.map(function (p) {
       var pico = p.kgDia === resumo.pico;
-      return '<tr' + (pico ? ' class="pico"' : "") + "><td>Mês " + esc(p.mes) + "</td><td>" +
+      return '<tr' + (pico ? ' class="pico"' : "") + "><td>Pesagem " + esc(p.mes) + "</td><td>" +
         esc(numeroPt(p.kgDia)) + (pico ? " · pico" : "") + "</td></tr>";
     }).join("");
 
     return (
       '<section class="painel" data-testid="grafico-leite">' +
       "<h3>Produção de leite</h3>" +
-      '<p class="nota">Pesagem por mês de lactação, em kg/dia. Parto desta lactação: ' +
-      esc(C.formatarData(leite.dataParto)) + ".</p>" +
+      '<p class="nota">' + esc(notaLactacao(animal, leite)) + "</p>" +
       '<div class="stats">' +
       "<div><span>Pico</span><strong>" + esc(numeroPt(resumo.pico)) + "</strong> kg/dia</div>" +
       "<div><span>Média</span><strong>" + esc(numeroPt(resumo.media)) + "</strong> kg/dia</div>" +
-      "<div><span>Meses</span><strong>" + esc(resumo.n) + "</strong></div>" +
+      htmlStatDl(animal) +
       "</div>" +
       '<div class="grafico-caixa"><svg viewBox="0 0 ' + largura + " " + altura + '" role="img" aria-label="Gráfico de produção de leite de ' + esc(animal.nome) + '">' +
       grades +
@@ -407,7 +487,7 @@
       marcasPico + eixoX +
       "</svg></div>" +
       '<p class="legenda"><span><i class="amostra"></i>Produção</span><span><i class="amostra media"></i>Média das pesagens</span></p>' +
-      '<table class="tabela-leite"><caption>Pesagens de ' + esc(animal.nome) + "</caption><thead><tr><th scope=\"col\">Mês de lactação</th><th scope=\"col\">kg/dia</th></tr></thead><tbody>" +
+      '<table class="tabela-leite"><caption>Pesagens de ' + esc(animal.nome) + ". O tempo de lactação está em D.L, não em meses.</caption><thead><tr><th scope=\"col\">Pesagem</th><th scope=\"col\">kg/dia</th></tr></thead><tbody>" +
       linhasTabela + "</tbody></table></section>"
     );
   }
@@ -521,6 +601,7 @@
       '<p class="cat-grande">' + esc(animal.categoria || "") + "</p>" +
       contador +
       "</div></header>" +
+      htmlLactacao(animal) +
       '<section class="painel"><h3>Cadastro</h3><dl class="dados">' +
       campoDado("Nº", animal.numero == null ? "" : String(animal.numero), true) +
       campoDado("Raça", animal.raca || "", true) +
@@ -749,6 +830,7 @@
       '<article class="metrica" data-testid="peso-medio"><p class="rotulo">Peso médio</p>' +
       '<p class="numero">' + (mediaPeso == null ? traco() : esc(numeroPt(mediaPeso)) + "<small>kg</small>") + "</p>" +
       '<p class="sub">média dos ' + pesos.length + " pesos lançados</p></article>" +
+      htmlProducaoRebanho(animais, hoje) +
       "</section>"
     );
   }

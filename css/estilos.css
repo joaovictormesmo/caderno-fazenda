@@ -546,6 +546,12 @@ button {
   font-size: 1.55rem;
 }
 
+.dl {
+  margin: 0.45rem 0 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
 .dias-card {
   margin: 0.65rem 0 0;
   color: var(--tinta);

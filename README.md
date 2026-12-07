@@ -118,7 +118,9 @@ O touro escrito na inseminação é o pai da cria em gestação, não o pai da v
 }
 ```
 
-O pico e a média são calculados só com os meses lançados. Sem pesagem, use `null`.
+O pico e a média são calculados só com as pesagens lançadas. Sem pesagem, use `null`.
+
+O tempo de lactação não usa meses. O navegador calcula **D.L** = hoje − data do último parto (`leite.dataParto`, ou o parto do histórico se essa data não existir). Vaca do grupo `vacas` sem essa data mostra “informar data do parto”. Categoria com “seca” não mostra D.L. A produção acumulada é uma estimativa: média das pesagens em kg/dia × D.L, arredondada. Novilha, bezerro e boi ficam de fora.
 
 ### Fotos
 
