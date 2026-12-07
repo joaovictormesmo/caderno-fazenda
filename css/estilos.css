@@ -984,6 +984,84 @@ button {
   letter-spacing: -0.03em;
 }
 
+.ficha-touro {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0.8rem 0 1rem;
+  align-items: center;
+}
+
+.foto-touro {
+  margin: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--cartao-claro);
+  border: 1px solid var(--linha);
+}
+
+.foto-touro img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 240px;
+  object-fit: contain;
+  background: #f4f1ec;
+}
+
+.nome-touro {
+  margin: 0.15rem 0;
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+}
+
+.ficha-touro p {
+  margin: 0.15rem 0;
+}
+
+.credito-foto,
+.fontes {
+  margin: 0.45rem 0 0;
+  color: var(--mudo);
+  font-size: 0.78rem;
+}
+
+.credito-foto {
+  padding: 0.35rem 0.6rem 0.5rem;
+}
+
+.fontes a,
+.credito-foto a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.geracao {
+  margin: 0.85rem 0 0.4rem;
+}
+
+.bisavos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.mais-geracoes {
+  margin-top: 0.9rem;
+}
+
+.mais-geracoes summary {
+  cursor: pointer;
+  font-weight: 500;
+  min-height: 44px;
+  padding: 0.4rem 0;
+}
+
+.nao-informado {
+  color: var(--mudo);
+  font-weight: 400;
+}
+
 .observacoes ul {
   margin: 0;
   padding-left: 1.1rem;
@@ -1014,9 +1092,14 @@ button {
     grid-template-columns: 1fr 1fr 1fr;
   }
 
-  .cabeca-ficha {
+  .cabeca-ficha,
+  .ficha-touro {
     grid-template-columns: 220px 1fr;
     align-items: center;
+  }
+
+  .bisavos {
+    grid-template-columns: repeat(4, 1fr);
   }
 
   .foto-grande {

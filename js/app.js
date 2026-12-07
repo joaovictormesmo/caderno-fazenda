@@ -232,52 +232,120 @@
     return "<div><dt>" + esc(rotulo) + "</dt><dd>" + miolo + "</dd></div>";
   }
 
+  function nomeRegistro(pessoa) {
+    if (!pessoa) return "";
+    if (typeof pessoa === "string") return pessoa.trim();
+    var nome = String(pessoa.nome || "").trim();
+    if (!nome) return "";
+    return pessoa.registro ? nome + " · " + pessoa.registro : nome;
+  }
+
   function htmlGenealogia(animal, temTouro) {
-    var base = {
-      pai: "",
-      mae: "",
-      avoPaterno: "",
-      avoPaterna: "",
-      avoMaterno: "",
-      avoMaterna: "",
-    };
-    var g = Object.assign(base, animal.genealogia || {});
-    var ordem = [
-      ["avoPaterno", "Avô paterno"],
-      ["avoPaterna", "Avó paterna"],
-      ["avoMaterno", "Avô materno"],
-      ["avoMaterna", "Avó materna"],
-      ["pai", "Pai"],
-      ["mae", "Mãe"],
-    ];
-    var vazios = ordem.filter(function (par) { return emBranco(g[par[0]]); }).length;
-    var notas = [];
-    if (vazios === ordem.length) notas.push("Pai, mãe e avós ainda não estão no caderno.");
-    else if (vazios > 0) notas.push("Os espaços em branco ainda não foram lançados.");
-    if (temTouro) notas.push("O touro da inseminação é pai da cria em gestação e não entra nesta árvore.");
+    var g = animal.genealogia || {};
+    var catalogo = (caderno && caderno.touros) || {};
+    var touro = g.touro && catalogo[g.touro] ? catalogo[g.touro] : null;
+    var semAncestrais = touro && touro.ancestraisInformados === false;
+
+    function textoAncestral(pessoa) {
+      var nome = nomeRegistro(pessoa);
+      if (nome) return nome;
+      return semAncestrais ? "não informado" : "";
+    }
 
     function no(papel, valor, extra) {
-      var preenchido = !emBranco(valor);
+      var conhecido = !emBranco(valor) && valor !== "não informado";
+      var miolo = conhecido ? esc(valor) : (valor === "não informado"
+        ? '<span class="nao-informado">não informado</span>'
+        : traco());
       return (
-        '<div class="no' + (preenchido ? " preenchido" : "") + (extra ? " " + extra : "") + '">' +
+        '<div class="no' + (conhecido ? " preenchido" : "") + (extra ? " " + extra : "") + '">' +
         '<span class="papel">' + esc(papel) + "</span>" +
-        '<span class="valor">' + (preenchido ? esc(valor) : traco()) + "</span>" +
-        "</div>"
+        '<span class="valor">' + miolo + "</span></div>"
       );
+    }
+
+    var avosTouro = (touro && touro.avos) || {};
+    var bisavos = (touro && touro.bisavos) || {};
+    var notas = [];
+    if (!touro && emBranco(g.mae)) notas.push("Pai, mãe e avós ainda não estão no caderno.");
+    else notas.push("O lado materno permanece em branco.");
+    if (temTouro) notas.push("O touro da inseminação é pai da cria em gestação e não entra nesta árvore.");
+
+    var foto = "";
+    if (touro) {
+      var src = srcSegura(touro.foto);
+      var alt = touro.nome + (touro.raca ? ", touro " + touro.raca : "");
+      var imagem = src
+        ? '<img src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy" width="600">'
+        : '<div class="foto-vazia"><span>Foto não disponível</span></div>';
+      var credito = "";
+      if (touro.fotoFonte && touro.fotoCredito) {
+        credito = '<figcaption class="credito-foto">Foto: <a href="' + esc(touro.fotoFonte) + '" rel="noopener noreferrer">' + esc(touro.fotoCredito) + "</a></figcaption>";
+      } else if (!src) {
+        credito = '<figcaption class="credito-foto">Foto não disponível</figcaption>';
+      }
+      var fatos = [touro.raca, touro.registro ? "registro " + touro.registro : ""].filter(Boolean).join(" · ");
+      foto = '<div class="ficha-touro">' +
+        '<figure class="foto-touro">' + imagem + credito + "</figure>" +
+        "<div><p class=\"rotulo\">Pai</p><p class=\"nome-touro\">" + esc(touro.nome) + "</p>" +
+        (fatos ? "<p>" + esc(fatos) + "</p>" : "") +
+        (touro.central ? "<p>Central: " + esc(touro.central) + "</p>" : "") +
+        "</div></div>";
+    }
+
+    var mais = "";
+    if (touro) {
+      var itensBis = [
+        ["paternoPai", "Pai do avô paterno"],
+        ["paternoMae", "Mãe do avô paterno"],
+        ["paternaPai", "Pai da avó paterna"],
+        ["paternaMae", "Mãe da avó paterna"],
+        ["maternoPai", "Pai do avô materno"],
+        ["maternoMae", "Mãe do avô materno"],
+        ["maternaPai", "Pai da avó materna"],
+        ["maternaMae", "Mãe da avó materna"],
+      ];
+      mais = '<details class="mais-geracoes"><summary>Mais gerações do touro</summary>' +
+        '<p class="nota">Bisavós do touro. Na vaca, ficam na geração seguinte aos bisavós paternos.</p>' +
+        '<div class="bisavos">' + itensBis.map(function (par) {
+          return no(par[1], textoAncestral(bisavos[par[0]]));
+        }).join("") + "</div></details>";
+    }
+
+    var fontes = "";
+    if (touro && touro.fontes && touro.fontes.length) {
+      fontes = '<p class="fontes">Fontes: ' + touro.fontes.map(function (fonte) {
+        return '<a href="' + esc(fonte.url) + '" rel="noopener noreferrer">' + esc(fonte.rotulo) + "</a>";
+      }).join(" · ") + "</p>";
     }
 
     return (
       '<section class="arvore-bloco" data-testid="genealogia">' +
       "<h3>Genealogia</h3>" +
       (notas.length ? '<p class="nota">' + esc(notas.join(" ")) + "</p>" : "") +
+      foto +
+      (touro
+        ? '<p class="rotulo geracao">Bisavós paternos</p><div class="bisavos">' +
+          no("Pai do avô paterno", textoAncestral(avosTouro.paterno)) +
+          no("Mãe do avô paterno", textoAncestral(avosTouro.paterna)) +
+          no("Pai da avó paterna", textoAncestral(avosTouro.materno)) +
+          no("Mãe da avó paterna", textoAncestral(avosTouro.materna)) +
+          "</div>"
+        : "") +
+      (touro ? '<p class="rotulo geracao">Avós</p>' : "") +
       '<div class="avos">' +
-      no("Avô paterno", g.avoPaterno) +
-      no("Avó paterna", g.avoPaterna) +
-      no("Avô materno", g.avoMaterno) +
-      no("Avó materna", g.avoMaterna) +
+      no("Avô paterno", textoAncestral(touro && touro.pai)) +
+      no("Avó paterna", textoAncestral(touro && touro.mae)) +
+      no("Avô materno", g.avoMaterno || "") +
+      no("Avó materna", g.avoMaterna || "") +
       "</div>" +
-      '<div class="pais">' + no("Pai", g.pai) + no("Mãe", g.mae) + "</div>" +
+      '<div class="pais">' +
+      no("Pai", touro ? touro.nome : "") +
+      no("Mãe", g.mae || "") +
+      "</div>" +
       no("Este animal", animal.nome, "individuo") +
+      mais +
+      fontes +
       "</section>"
     );
   }

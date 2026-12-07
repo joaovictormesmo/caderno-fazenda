@@ -41,21 +41,43 @@
       "leite": {
         "dataParto": "2026-03-20",
         "pesagens": [
-          { "mes": 1, "kgDia": 18 },
-          { "mes": 2, "kgDia": 18 },
-          { "mes": 3, "kgDia": 17 },
-          { "mes": 4, "kgDia": 16 },
-          { "mes": 5, "kgDia": 15 },
-          { "mes": 6, "kgDia": 14 },
-          { "mes": 7, "kgDia": 12 },
-          { "mes": 8, "kgDia": 11 }
+          {
+            "mes": 1,
+            "kgDia": 18
+          },
+          {
+            "mes": 2,
+            "kgDia": 18
+          },
+          {
+            "mes": 3,
+            "kgDia": 17
+          },
+          {
+            "mes": 4,
+            "kgDia": 16
+          },
+          {
+            "mes": 5,
+            "kgDia": 15
+          },
+          {
+            "mes": 6,
+            "kgDia": 14
+          },
+          {
+            "mes": 7,
+            "kgDia": 12
+          },
+          {
+            "mes": 8,
+            "kgDia": 11
+          }
         ]
       },
       "genealogia": {
-        "pai": "",
+        "touro": "lipe",
         "mae": "",
-        "avoPaterno": "",
-        "avoPaterna": "",
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -86,10 +108,8 @@
       ],
       "leite": null,
       "genealogia": {
-        "pai": "",
+        "touro": "scotch",
         "mae": "",
-        "avoPaterno": "",
-        "avoPaterna": "",
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -134,19 +154,35 @@
       "leite": {
         "dataParto": "2026-05-29",
         "pesagens": [
-          { "mes": 1, "kgDia": 22 },
-          { "mes": 2, "kgDia": 20 },
-          { "mes": 3, "kgDia": 18 },
-          { "mes": 4, "kgDia": 16 },
-          { "mes": 5, "kgDia": 15 },
-          { "mes": 6, "kgDia": 14 }
+          {
+            "mes": 1,
+            "kgDia": 22
+          },
+          {
+            "mes": 2,
+            "kgDia": 20
+          },
+          {
+            "mes": 3,
+            "kgDia": 18
+          },
+          {
+            "mes": 4,
+            "kgDia": 16
+          },
+          {
+            "mes": 5,
+            "kgDia": 15
+          },
+          {
+            "mes": 6,
+            "kgDia": 14
+          }
         ]
       },
       "genealogia": {
-        "pai": "",
+        "touro": "feriado",
         "mae": "",
-        "avoPaterno": "",
-        "avoPaterna": "",
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -200,17 +236,27 @@
       "leite": {
         "dataParto": "2026-07-29",
         "pesagens": [
-          { "mes": 1, "kgDia": 12 },
-          { "mes": 2, "kgDia": 8 },
-          { "mes": 3, "kgDia": 6 },
-          { "mes": 4, "kgDia": 3 }
+          {
+            "mes": 1,
+            "kgDia": 12
+          },
+          {
+            "mes": 2,
+            "kgDia": 8
+          },
+          {
+            "mes": 3,
+            "kgDia": 6
+          },
+          {
+            "mes": 4,
+            "kgDia": 3
+          }
         ]
       },
       "genealogia": {
-        "pai": "",
+        "touro": "feron",
         "mae": "",
-        "avoPaterno": "",
-        "avoPaterna": "",
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -255,16 +301,23 @@
       "leite": {
         "dataParto": "2026-08-04",
         "pesagens": [
-          { "mes": 1, "kgDia": 18 },
-          { "mes": 2, "kgDia": 14 },
-          { "mes": 3, "kgDia": 15 }
+          {
+            "mes": 1,
+            "kgDia": 18
+          },
+          {
+            "mes": 2,
+            "kgDia": 14
+          },
+          {
+            "mes": 3,
+            "kgDia": 15
+          }
         ]
       },
       "genealogia": {
-        "pai": "",
+        "touro": "feriado",
         "mae": "",
-        "avoPaterno": "",
-        "avoPaterna": "",
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -302,16 +355,23 @@
       "leite": {
         "dataParto": "2026-08-21",
         "pesagens": [
-          { "mes": 1, "kgDia": 12 },
-          { "mes": 2, "kgDia": 8 },
-          { "mes": 3, "kgDia": 6 }
+          {
+            "mes": 1,
+            "kgDia": 12
+          },
+          {
+            "mes": 2,
+            "kgDia": 8
+          },
+          {
+            "mes": 3,
+            "kgDia": 6
+          }
         ]
       },
       "genealogia": {
-        "pai": "",
+        "touro": "feron",
         "mae": "",
-        "avoPaterno": "",
-        "avoPaterna": "",
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -334,10 +394,8 @@
       "historico": [],
       "leite": null,
       "genealogia": {
-        "pai": "",
+        "touro": "scotch",
         "mae": "",
-        "avoPaterno": "",
-        "avoPaterna": "",
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -360,10 +418,8 @@
       "historico": [],
       "leite": null,
       "genealogia": {
-        "pai": "",
+        "touro": "",
         "mae": "",
-        "avoPaterno": "",
-        "avoPaterna": "",
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -386,10 +442,8 @@
       "historico": [],
       "leite": null,
       "genealogia": {
-        "pai": "",
+        "touro": "",
         "mae": "",
-        "avoPaterno": "",
-        "avoPaterna": "",
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -412,10 +466,8 @@
       "historico": [],
       "leite": null,
       "genealogia": {
-        "pai": "",
+        "touro": "",
         "mae": "",
-        "avoPaterno": "",
-        "avoPaterna": "",
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -429,5 +481,347 @@
     "pesoMedioKg": null,
     "idade": null,
     "preco": null
+  },
+  "touros": {
+    "lipe": {
+      "nome": "Lipe FIV F. Mutum",
+      "raca": "Gir Leiteiro",
+      "registro": "MUT 2094",
+      "central": "CRV Lagoa",
+      "ancestraisInformados": true,
+      "foto": "img/touros/lipe-fiv-f-mutum.jpg",
+      "fotoCredito": "Genética Tricolor",
+      "fotoFonte": "https://geneticatricolor.com/home/tienda/venta-de-semen/razas-lecheras-tropico/semen-gyr/lipe-mutumgyr/",
+      "pai": {
+        "nome": "Fardo FIV F. Mutum",
+        "registro": "MUT 697"
+      },
+      "mae": {
+        "nome": "Fécula TE F. Mutum",
+        "registro": "MUT 753"
+      },
+      "avos": {
+        "paterno": {
+          "nome": "Radar dos Poções",
+          "registro": "A 7368"
+        },
+        "paterna": {
+          "nome": "Dengosa TE F. Mutum",
+          "registro": "MUT 14"
+        },
+        "materno": {
+          "nome": "C.A. Sansão",
+          "registro": "KCA 472"
+        },
+        "materna": {
+          "nome": "Palma F. Mutum",
+          "registro": "MUT 67"
+        }
+      },
+      "bisavos": {
+        "paternoPai": {
+          "nome": "F.B. Degas",
+          "registro": "A 324"
+        },
+        "paternoMae": {
+          "nome": "Jalan da Zebulândia",
+          "registro": "P 212"
+        },
+        "paternaPai": {
+          "nome": "S.C. Uaçaí Jaguar",
+          "registro": "B 4010"
+        },
+        "paternaMae": {
+          "nome": "Garça H.P.",
+          "registro": "V 6886"
+        },
+        "maternoPai": {
+          "nome": "C.A. Everest",
+          "registro": "B 805"
+        },
+        "maternoMae": {
+          "nome": "C.A. Eureca",
+          "registro": "X 468"
+        },
+        "maternaPai": {
+          "nome": "Teatro da Silvânia",
+          "registro": "EFC 383"
+        },
+        "maternaMae": {
+          "nome": "Tutela 3R B. Monte",
+          "registro": "LAC 120"
+        }
+      },
+      "fontes": [
+        {
+          "rotulo": "CRV Lagoa",
+          "url": "https://loja.crvbrasil.com.br/semen/touros-de-leite-zebu/gir-leiteiro/lipe-fiv-gir-leiteiro"
+        },
+        {
+          "rotulo": "Genética Tricolor",
+          "url": "https://geneticatricolor.com/home/tienda/venta-de-semen/razas-lecheras-tropico/semen-gyr/lipe-mutumgyr/"
+        },
+        {
+          "rotulo": "Apoio Genética",
+          "url": "https://www.apoiogenetica.com.br/animal/16551/lipe-fiv-f-mutum"
+        },
+        {
+          "rotulo": "Calciolândia — Fardo",
+          "url": "https://www.calciolandia.com/animais/visualizar/mut697-fardo-fiv-f-mutum"
+        },
+        {
+          "rotulo": "Calciolândia — Fécula",
+          "url": "https://www.calciolandia.com/animais/visualizar/mut753-fecula-te-f-mutum"
+        }
+      ]
+    },
+    "feriado": {
+      "nome": "Feriado FIV da JGVA",
+      "raca": "Gir Leiteiro",
+      "registro": "JGVA 176",
+      "central": "CRV Lagoa",
+      "ancestraisInformados": true,
+      "foto": "img/touros/feriado-fiv-da-jgva.jpg",
+      "fotoCredito": "Genética Tricolor",
+      "fotoFonte": "https://geneticatricolor.com/home/tienda/venta-de-semen/razas-lecheras-tropico/semen-gyr/feriado-fiv-da-jgvagyr/",
+      "pai": {
+        "nome": "Radar dos Poções",
+        "registro": "A 7368"
+      },
+      "mae": {
+        "nome": "Insistência TE BJS",
+        "registro": "BJAS 1111"
+      },
+      "avos": {
+        "paterno": {
+          "nome": "F.B. Degas",
+          "registro": "A 324"
+        },
+        "paterna": {
+          "nome": "Jalan da Zebulândia",
+          "registro": "P 212"
+        },
+        "materno": {
+          "nome": "Teatro da Silvânia",
+          "registro": "EFC 383"
+        },
+        "materna": {
+          "nome": "Coraca",
+          "registro": "BJAS 113"
+        }
+      },
+      "bisavos": {
+        "paternoPai": {
+          "nome": "F.B. Adubo",
+          "registro": "2755"
+        },
+        "paternoMae": {
+          "nome": "F.B. Nabora",
+          "registro": "E 79"
+        },
+        "paternaPai": {
+          "nome": "Krishna S.V. II DC",
+          "registro": "6566"
+        },
+        "paternaMae": {
+          "nome": "Fanian da S.C.",
+          "registro": "H 5965"
+        },
+        "maternoPai": {
+          "nome": "Espantoso",
+          "registro": "A 5940"
+        },
+        "maternoMae": {
+          "nome": "Nata da Silvânia",
+          "registro": "AB 5615"
+        },
+        "maternaPai": {
+          "nome": "C.A. Sansão",
+          "registro": "KCA 472"
+        },
+        "maternaMae": {
+          "nome": "Restinga de Brasília",
+          "registro": "RRP 4517"
+        }
+      },
+      "fontes": [
+        {
+          "rotulo": "Calciolândia",
+          "url": "https://www.calciolandia.com/animais/visualizar/jgva176-feriado-fiv-da-jgva"
+        },
+        {
+          "rotulo": "Genética Tricolor",
+          "url": "https://geneticatricolor.com/home/tienda/venta-de-semen/razas-lecheras-tropico/semen-gyr/feriado-fiv-da-jgvagyr/"
+        },
+        {
+          "rotulo": "Apoio Genética",
+          "url": "https://www.apoiogenetica.com.br/animal/10802/feriado-fiv-da-jgva"
+        },
+        {
+          "rotulo": "CRV Lagoa",
+          "url": "https://loja.crvbrasil.com.br/embrioes/embrioes-touros-de-leite-zebu/gir-leiteiro-standart-p-o/doadora-gir-leiteiro-sao-jose-x-feriado-fiv-da-jgva-embriao-standart-p-o"
+        }
+      ]
+    },
+    "feron": {
+      "nome": "Feron da Estiva",
+      "raca": "Sindi",
+      "registro": "AJCF 597",
+      "central": "CRV Lagoa",
+      "ancestraisInformados": true,
+      "foto": "img/touros/feron-da-estiva.jpg",
+      "fotoCredito": "CRV Lagoa",
+      "fotoFonte": "https://loja.crvbrasil.com.br/semen/touros-de-corte-zebu/sindi/feron-ajcf-sindi",
+      "pai": {
+        "nome": "Índio da Estiva",
+        "registro": "AJCA 777"
+      },
+      "mae": {
+        "nome": "Geleia da Estiva",
+        "registro": "AJCA 703"
+      },
+      "avos": {
+        "paterno": {
+          "nome": "Baluarte da Estiva",
+          "registro": "AJCA 588"
+        },
+        "paterna": {
+          "nome": "Tanga da Estiva",
+          "registro": ""
+        },
+        "materno": {
+          "nome": "Bacharel da Estiva",
+          "registro": "1755"
+        },
+        "materna": {
+          "nome": "Bigua da Estiva",
+          "registro": "AJCA 606"
+        }
+      },
+      "bisavos": {
+        "paternoPai": {
+          "nome": "Farao da Estiva",
+          "registro": "1021"
+        },
+        "paternoMae": {
+          "nome": "Orgia da Estiva",
+          "registro": ""
+        },
+        "paternaPai": {
+          "nome": "Farao da Estiva",
+          "registro": "1021"
+        },
+        "paternaMae": {
+          "nome": "Fabrica da Estiva",
+          "registro": "2533"
+        },
+        "maternoPai": {
+          "nome": "Ordeiro da Estiva",
+          "registro": "1712"
+        },
+        "maternoMae": {
+          "nome": "Petala da Estiva",
+          "registro": "2892"
+        },
+        "maternaPai": {
+          "nome": "Ordeiro da Estiva",
+          "registro": "1712"
+        },
+        "maternaMae": {
+          "nome": "Suburbana",
+          "registro": "2875"
+        }
+      },
+      "fontes": [
+        {
+          "rotulo": "CRV Lagoa",
+          "url": "https://loja.crvbrasil.com.br/semen/touros-de-corte-zebu/sindi/feron-ajcf-sindi"
+        },
+        {
+          "rotulo": "Connect Leilões",
+          "url": "https://www.connectleiloes.com.br/leilao/lote/31095-leilao-sindi-diamante-pe-da-serra-genetica-lote-64"
+        },
+        {
+          "rotulo": "Compre Rural",
+          "url": "https://www.comprerural.com/touro-sindi-campeao-na-expozebu-e-contratado-por-central/"
+        }
+      ]
+    },
+    "scotch": {
+      "nome": "Rivendell MFU Scotch",
+      "raca": "Holandês NZ",
+      "registro": "",
+      "central": "",
+      "ancestraisInformados": false,
+      "foto": "img/touros/rivendell-mfu-scotch.jpg",
+      "fotoCredito": "CRV",
+      "fotoFonte": "https://shop.crv4all.com.br/pt/sire/eb7254f8-9cb9-4cce-8ffd-32167f896723?base=mixed-breed-nz",
+      "pai": {
+        "nome": "",
+        "registro": ""
+      },
+      "mae": {
+        "nome": "",
+        "registro": ""
+      },
+      "avos": {
+        "paterno": {
+          "nome": "",
+          "registro": ""
+        },
+        "paterna": {
+          "nome": "",
+          "registro": ""
+        },
+        "materno": {
+          "nome": "",
+          "registro": ""
+        },
+        "materna": {
+          "nome": "",
+          "registro": ""
+        }
+      },
+      "bisavos": {
+        "paternoPai": {
+          "nome": "",
+          "registro": ""
+        },
+        "paternoMae": {
+          "nome": "",
+          "registro": ""
+        },
+        "paternaPai": {
+          "nome": "",
+          "registro": ""
+        },
+        "paternaMae": {
+          "nome": "",
+          "registro": ""
+        },
+        "maternoPai": {
+          "nome": "",
+          "registro": ""
+        },
+        "maternoMae": {
+          "nome": "",
+          "registro": ""
+        },
+        "maternaPai": {
+          "nome": "",
+          "registro": ""
+        },
+        "maternaMae": {
+          "nome": "",
+          "registro": ""
+        }
+      },
+      "fontes": [
+        {
+          "rotulo": "CRV",
+          "url": "https://shop.crv4all.com.br/pt/sire/eb7254f8-9cb9-4cce-8ffd-32167f896723?base=mixed-breed-nz"
+        }
+      ]
+    }
   }
 }

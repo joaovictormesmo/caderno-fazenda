@@ -74,11 +74,32 @@ assert(dados.frangosDePeso.idade === null, "frangos idade");
 assert(dados.frangosDePeso.preco === null, "frangos preço");
 assert(!/AgroBrasil|Despesa|gestão financeira|financeiro|R\$/.test(jsonBruto), "sem financeiro");
 
-const chavesGene = ["pai", "mae", "avoPaterno", "avoPaterna", "avoMaterno", "avoMaterna"];
+const touroPorAnimal = {
+  discreta: "lipe",
+  camponesa: "feriado",
+  legitima: "feriado",
+  receita: "feron",
+  evidencia: "feron",
+  honesta: "scotch",
+  solucao: "scotch",
+};
 for (const animal of dados.animais) {
-  assert(JSON.stringify(Object.keys(animal.genealogia)) === JSON.stringify(chavesGene), "chaves " + animal.id);
-  for (const chave of chavesGene) assert(animal.genealogia[chave] === "", animal.id + " " + chave);
+  assert(animal.genealogia.mae === "" && animal.genealogia.avoMaterno === "" && animal.genealogia.avoMaterna === "", "mãe em branco " + animal.id);
+  assert(animal.genealogia.touro === (touroPorAnimal[animal.id] || ""), "touro " + animal.id);
   assert(animal.foto === "", "foto " + animal.id);
+}
+assert(dados.touros.lipe.nome === "Lipe FIV F. Mutum", "nome Lipe");
+assert(dados.touros.lipe.pai.nome === "Fardo FIV F. Mutum", "pai do Lipe");
+assert(dados.touros.feriado.raca === "Gir Leiteiro", "raça Feriado");
+assert(dados.touros.feron.raca === "Sindi" && dados.touros.feron.registro === "AJCF 597", "Feron Sindi");
+assert(dados.touros.scotch.raca === "Holandês NZ", "raça Scotch");
+assert(dados.touros.scotch.ancestraisInformados === false, "Scotch sem ancestrais");
+assert(dados.touros.scotch.pai.nome === "" && dados.touros.scotch.avos.paterno.nome === "", "Scotch em branco");
+for (const proibido of ["Maire Mint", "Rivendell Justice", "Fairmont Mint", "Aronamee", "O-Bee Manfred"]) {
+  assert(!jsonBruto.includes(proibido), "sem pedigree não confirmado: " + proibido);
+}
+for (const id of ["lipe", "feriado", "feron", "scotch"]) {
+  assert(dados.touros[id].foto.startsWith("img/touros/"), "foto " + id);
 }
 
 const pesos = {
