@@ -130,6 +130,57 @@
     };
   }
 
+  function dataUltimoParto(animal) {
+    if (animal && animal.leite && animal.leite.dataParto) return animal.leite.dataParto;
+    var historico = (animal && animal.historico) || [];
+    for (var i = 0; i < historico.length; i += 1) {
+      if (historico[i].tipo === "parto" && historico[i].data) return historico[i].data;
+    }
+    return null;
+  }
+
+  function diasEmLactacao(animal, hoje) {
+    if (!animal || animal.grupo !== "vacas") return null;
+    if (/seca/i.test(animal.categoria || "")) return { tipo: "seca" };
+    var iso = dataUltimoParto(animal);
+    if (!iso) return { tipo: "sem-data" };
+    var parto = parseISODate(iso);
+    if (!parto) return { tipo: "sem-data" };
+    var referencia = inicioDoDia(hoje || new Date());
+    return {
+      tipo: "lactacao",
+      dataParto: iso,
+      dias: diffDays(parto, referencia),
+    };
+  }
+
+  function producaoAcumulada(animal, hoje) {
+    var dl = diasEmLactacao(animal, hoje);
+    if (!dl || dl.tipo !== "lactacao" || dl.dias == null || dl.dias < 0) return null;
+    var pesagens = animal.leite && animal.leite.pesagens;
+    var resumo = resumoLeite(pesagens);
+    if (!resumo) return null;
+    return {
+      kg: Math.round(resumo.media * dl.dias),
+      media: resumo.media,
+      dias: dl.dias,
+    };
+  }
+
+  function producaoRebanho(animais, hoje) {
+    var total = 0;
+    var n = 0;
+    var lista = animais || [];
+    for (var i = 0; i < lista.length; i += 1) {
+      var item = producaoAcumulada(lista[i], hoje);
+      if (!item) continue;
+      total += item.kg;
+      n += 1;
+    }
+    if (!n) return null;
+    return { kg: total, n: n };
+  }
+
   function textoDias(dias) {
     if (dias === 0) {
       return { numero: "Hoje", legenda: "parto previsto para hoje" };
@@ -155,6 +206,10 @@
     statusReprodutivo: statusReprodutivo,
     touroDaGestacao: touroDaGestacao,
     resumoLeite: resumoLeite,
+    dataUltimoParto: dataUltimoParto,
+    diasEmLactacao: diasEmLactacao,
+    producaoAcumulada: producaoAcumulada,
+    producaoRebanho: producaoRebanho,
     formatarData: formatarData,
     paraISO: paraISO,
     diffDays: diffDays,

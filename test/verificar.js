@@ -161,6 +161,27 @@ for (const [id, serie] of Object.entries(leites)) {
   assert(resumo.pico === Math.max(...serie), "pico " + id);
   assert(Math.abs(resumo.media - media) < 1e-9, "média " + id);
 }
+const diaDl = new Date(2026, 11, 7);
+const dlEsperado = {
+  discreta: [262, 3963],
+  camponesa: [192, 3360],
+  receita: [131, 950],
+  legitima: [125, 1958],
+  evidencia: [108, 936],
+};
+let totalAcum = 0;
+for (const [id, [dias, kg]] of Object.entries(dlEsperado)) {
+  const dl = calc.diasEmLactacao(porId[id], diaDl);
+  const acum = calc.producaoAcumulada(porId[id], diaDl);
+  assert(dl && dl.tipo === "lactacao" && dl.dias === dias, "D.L " + id + " " + (dl && dl.dias));
+  assert(acum && acum.kg === kg, "acumulada " + id + " " + (acum && acum.kg));
+  totalAcum += kg;
+}
+assert(calc.producaoRebanho(dados.animais, diaDl).kg === totalAcum, "total do rebanho");
+assert(calc.diasEmLactacao(porId.solucao, diaDl) === null, "novilha sem D.L");
+assert(calc.diasEmLactacao(porId.honesta, diaDl) === null, "honesta sem D.L");
+assert(calc.diasEmLactacao({ grupo: "vacas", categoria: "Vaca seca", leite: { dataParto: "2026-01-01", pesagens: [{ mes: 1, kgDia: 10 }] } }, diaDl).tipo === "seca", "seca");
+assert(calc.diasEmLactacao({ grupo: "vacas", categoria: "Vaca prenhe", historico: [], leite: null }, diaDl).tipo === "sem-data", "sem parto");
 assert(porId.solucao.leite === null && porId.honesta.leite === null, "novilha sem leite");
 assert(porId.boi.leite === null && porId.bezerro.leite === null, "jovens sem leite");
 
