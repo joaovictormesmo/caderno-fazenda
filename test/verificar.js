@@ -293,6 +293,10 @@ assert(iepReal.tipo === "real" && iepReal.dias === 374 && iepReal.diferenca === 
 const secaInd = { grupo: "vacas", categoria: "Vaca seca", gestacaoAtual: false, dataIA: null, leite: { dataParto: "2026-01-01" }, historico: [{ tipo: "parto", data: "2026-01-01" }] };
 assert(calc.diasEmLactacao(secaInd, diaInd).tipo === "seca" && calc.indicadoresRepro(secaInd, diaInd).diasPosParto === 342, "seca continua dias pós-parto");
 assert(app.includes("Dias pós-parto = hoje") && app.includes("— (sem prenhez)") && app.includes("em aberto"), "textos dos indicadores");
+assert(app.includes("Baixar PDF") && app.includes("js/vendor/jspdf.umd.min.js"), "botão de pdf");
+assert(app.includes("fonts/outfit-400.ttf") && app.includes("fonts/outfit-500.ttf"), "fonte do pdf");
+assert(!/jsdelivr|unpkg|cdnjs|googleapis/i.test(app + html), "sem cdn");
+assert(fs.existsSync(path.join(raiz, "js/vendor/jspdf.umd.min.js")), "jsPDF no repositório");
 assert(!app.includes("Sem parto") && !app.includes("não se aplic"), "sem a frase de não se aplica");
 assert(porId.solucao.leite === null && porId.honesta.leite === null, "novilha sem leite");
 assert(porId.boi.leite === null && porId.bezerro.leite === null, "jovens sem leite");
