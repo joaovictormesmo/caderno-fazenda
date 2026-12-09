@@ -240,6 +240,59 @@ assert(calc.diasEmLactacao(porId.solucao, diaDl) === null, "novilha sem D.L");
 assert(calc.diasEmLactacao(porId.honesta, diaDl) === null, "honesta sem D.L");
 assert(calc.diasEmLactacao({ grupo: "vacas", categoria: "Vaca seca", leite: { dataParto: "2026-01-01", pesagens: [{ mes: 1, kgDia: 10 }] } }, diaDl).tipo === "seca", "seca");
 assert(calc.diasEmLactacao({ grupo: "vacas", categoria: "Vaca prenhe", historico: [], leite: null }, diaDl).tipo === "sem-data", "sem parto");
+
+const diaInd = new Date(2026, 11, 9);
+const indicadores = {
+  discreta: { dias: 264, inicio: "2026-05-04", fim: "2026-06-09", estado: "prenhe", diaIa: 55, meta: "dentro", iep: "previsto", iepDias: 339, meses: 11.1, dif: -26 },
+  camponesa: { dias: 194, inicio: "2026-07-13", fim: "2026-08-18", estado: "prenhe", diaIa: 73, meta: "dentro", iep: "previsto", iepDias: 357, meses: 11.7, dif: -8 },
+  receita: { dias: 133, inicio: "2026-09-12", fim: "2026-10-18", estado: "passou", iep: "sem-prenhez" },
+  legitima: { dias: 127, inicio: "2026-09-18", fim: "2026-10-24", estado: "prenhe", diaIa: 71, meta: "dentro", iep: "previsto", iepDias: 355, meses: 11.7, dif: -10 },
+  evidencia: { dias: 110, inicio: "2026-10-05", fim: "2026-11-10", estado: "prenhe", diaIa: 38, meta: "dentro", iep: "previsto", iepDias: 322, meses: 10.6, dif: -43 },
+};
+for (const [id, esp] of Object.entries(indicadores)) {
+  const item = calc.indicadoresRepro(porId[id], diaInd);
+  assert(item && item.tipo === "vaca" && item.diasPosParto === esp.dias, "dias pós-parto " + id + " " + (item && item.diasPosParto));
+  assert(item.janelaInicio === esp.inicio && item.janelaFim === esp.fim, "janela " + id);
+  assert(item.janela.estado === esp.estado, "estado " + id + " " + item.janela.estado);
+  assert(item.iep.tipo === esp.iep, "IEP " + id + " " + item.iep.tipo);
+  if (esp.estado === "prenhe") {
+    assert(item.janela.diaIa === esp.diaIa && item.janela.meta === esp.meta, "meta " + id);
+  }
+  if (esp.iep === "previsto") {
+    assert(item.iep.dias === esp.iepDias && item.iep.meses === esp.meses && item.iep.diferenca === esp.dif, "IEP previsto " + id);
+  }
+}
+assert(calc.indicadoresRepro(porId.receita, diaInd).janela.estado !== "prenhe", "receita não está prenhe");
+assert(calc.indicadoresRepro(porId.solucao, diaInd).tipo === "sem-parto", "solução sem parto");
+assert(calc.indicadoresRepro(porId.honesta, diaInd).tipo === "sem-parto", "honesta sem parto");
+assert(calc.indicadoresRepro(porId.harmonia, diaInd).tipo === "sem-parto", "harmonia sem parto");
+assert(calc.indicadoresRepro(porId.boi, diaInd) === null && calc.indicadoresRepro(porId.bezerro, diaInd) === null, "boi e bezerro sem indicador");
+const resumoInd = calc.resumoIndicadores(dados.animais, diaInd);
+assert(resumoInd.vacas === 5 && resumoInd.prenheDentro === 4 && resumoInd.passou === 1 && resumoInd.iepReal === 0 && resumoInd.prenheFora === 0, "resumo da meta");
+const baseJanela = { grupo: "vacas", categoria: "Vaca vazia", dataIA: null, gestacaoAtual: false, historico: [{ tipo: "parto", data: "2026-10-01" }] };
+assert(calc.indicadoresRepro(baseJanela, new Date(2026, 10, 14)).janela.estado === "aguardando", "dia 44 aguardando");
+assert(calc.indicadoresRepro(baseJanela, new Date(2026, 10, 15)).janela.estado === "na-janela", "dia 45 na janela");
+assert(calc.indicadoresRepro(baseJanela, new Date(2026, 11, 21)).janela.estado === "na-janela", "dia 81 na janela");
+assert(calc.indicadoresRepro(baseJanela, new Date(2026, 11, 22)).janela.estado === "passou", "dia 82 passou");
+const prenheLimite = { grupo: "vacas", categoria: "Vaca prenhe", gestacaoAtual: true, dataIA: "2026-12-21", historico: [{ tipo: "parto", data: "2026-10-01" }] };
+const dentro81 = calc.indicadoresRepro(prenheLimite, diaInd);
+assert(dentro81.janela.meta === "dentro" && dentro81.janela.diaIa === 81, "IA no dia 81");
+prenheLimite.dataIA = "2026-12-22";
+const fora82 = calc.indicadoresRepro(prenheLimite, diaInd);
+assert(fora82.janela.meta === "fora" && fora82.janela.diaIa === 82 && fora82.janela.diasAlem === 1, "IA no dia 82");
+const doisPartos = {
+  grupo: "vacas",
+  categoria: "Vaca prenhe",
+  gestacaoAtual: true,
+  dataIA: "2026-06-01",
+  historico: [{ tipo: "parto", data: "2025-04-01" }, { tipo: "parto", data: "2026-04-10" }],
+  leite: { dataParto: "2026-04-10" },
+};
+const iepReal = calc.indicadoresRepro(doisPartos, diaInd).iep;
+assert(iepReal.tipo === "real" && iepReal.dias === 374 && iepReal.diferenca === 9, "IEP real " + iepReal.dias);
+const secaInd = { grupo: "vacas", categoria: "Vaca seca", gestacaoAtual: false, dataIA: null, leite: { dataParto: "2026-01-01" }, historico: [{ tipo: "parto", data: "2026-01-01" }] };
+assert(calc.diasEmLactacao(secaInd, diaInd).tipo === "seca" && calc.indicadoresRepro(secaInd, diaInd).diasPosParto === 342, "seca continua dias pós-parto");
+assert(app.includes("Dias pós-parto = hoje") && app.includes("— (sem prenhez)") && app.includes("Sem parto"), "textos dos indicadores");
 assert(porId.solucao.leite === null && porId.honesta.leite === null, "novilha sem leite");
 assert(porId.boi.leite === null && porId.bezerro.leite === null, "jovens sem leite");
 

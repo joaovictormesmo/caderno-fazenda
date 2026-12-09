@@ -570,6 +570,38 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.repro-card {
+  margin: 0.55rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--linha);
+  display: grid;
+  gap: 0.18rem;
+  color: var(--mudo);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.repro-card p {
+  margin: 0;
+}
+
+.repro-card strong {
+  color: var(--tinta);
+  font-weight: 500;
+}
+
+.repro-card strong.dentro {
+  color: var(--verde);
+}
+
+.repro-card strong.fora {
+  color: #9a6a32;
+}
+
+.repro-card .miudo {
+  font-size: 0.78rem;
+}
+
 .dias-card {
   margin: 0.65rem 0 0;
   color: var(--tinta);
