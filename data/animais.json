@@ -77,11 +77,15 @@
       },
       "genealogia": {
         "touro": "lipe",
-        "mae": "",
+        "mae": {
+          "nome": "Beleza",
+          "foto": "img/animais/beleza.jpg",
+          "ancestraisInformados": false
+        },
         "avoMaterno": "",
         "avoMaterna": ""
       },
-      "foto": ""
+      "foto": "img/animais/discreta.jpg"
     },
     {
       "id": "solucao",
@@ -109,7 +113,11 @@
       "leite": null,
       "genealogia": {
         "touro": "scotch",
-        "mae": "",
+        "mae": {
+          "nome": "Vitrine",
+          "foto": "img/animais/vitrine.jpg",
+          "ancestraisInformados": false
+        },
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -256,7 +264,11 @@
       },
       "genealogia": {
         "touro": "feron",
-        "mae": "",
+        "mae": {
+          "nome": "Vitrine",
+          "foto": "img/animais/vitrine.jpg",
+          "ancestraisInformados": false
+        },
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -321,7 +333,7 @@
         "avoMaterno": "",
         "avoMaterna": ""
       },
-      "foto": ""
+      "foto": "img/animais/legitima.jpg"
     },
     {
       "id": "evidencia",
@@ -371,7 +383,11 @@
       },
       "genealogia": {
         "touro": "feron",
-        "mae": "",
+        "mae": {
+          "nome": "Resenha",
+          "foto": "img/animais/resenha.jpg",
+          "ancestraisInformados": false
+        },
         "avoMaterno": "",
         "avoMaterna": ""
       },
@@ -399,7 +415,7 @@
         "avoMaterno": "",
         "avoMaterna": ""
       },
-      "foto": ""
+      "foto": "img/animais/honesta.jpg"
     },
     {
       "id": "harmonia",
@@ -490,7 +506,8 @@
       },
       "mae": {
         "nome": "Fécula TE F. Mutum",
-        "registro": "MUT 753"
+        "registro": "MUT 753",
+        "foto": "img/animais/fecula-fiv-mutum.jpg"
       },
       "avos": {
         "paterno": {
