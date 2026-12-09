@@ -88,8 +88,13 @@ const maes = {
 };
 const fotosProprias = {
   discreta: "img/animais/discreta.jpg",
+  solucao: "img/animais/solucao.jpg",
   honesta: "img/animais/honesta.jpg",
   legitima: "img/animais/legitima.jpg",
+};
+const posicoes = {
+  solucao: "center 70%",
+  honesta: "center 70%",
 };
 for (const animal of dados.animais) {
   const mae = maes[animal.id];
@@ -103,11 +108,13 @@ for (const animal of dados.animais) {
   assert(animal.genealogia.avoMaterno === "" && animal.genealogia.avoMaterna === "", "avós maternos sem nome " + animal.id);
   assert(animal.genealogia.touro === (touroPorAnimal[animal.id] || ""), "touro " + animal.id);
   assert(animal.foto === (fotosProprias[animal.id] || ""), "foto " + animal.id);
+  assert((animal.fotoPosicao || "") === (posicoes[animal.id] || ""), "enquadramento " + animal.id);
 }
 assert(dados.touros.lipe.mae.foto === "img/animais/fecula-fiv-mutum.jpg", "foto da Fécula no registro existente");
 assert(!jsonBruto.includes("fabrica") && !jsonBruto.includes("Fábrica") && !jsonBruto.includes("Discreto FIV"), "Fábrica e Discreto fora das árvores");
 for (const arquivo of [
   "img/animais/honesta.jpg",
+  "img/animais/solucao.jpg",
   "img/animais/discreta.jpg",
   "img/animais/legitima.jpg",
   "img/animais/beleza.jpg",

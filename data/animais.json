@@ -121,7 +121,8 @@
         "avoMaterno": "",
         "avoMaterna": ""
       },
-      "foto": ""
+      "foto": "img/animais/solucao.jpg",
+      "fotoPosicao": "center 70%"
     },
     {
       "id": "camponesa",
@@ -415,7 +416,8 @@
         "avoMaterno": "",
         "avoMaterna": ""
       },
-      "foto": "img/animais/honesta.jpg"
+      "foto": "img/animais/honesta.jpg",
+      "fotoPosicao": "center 70%"
     },
     {
       "id": "harmonia",

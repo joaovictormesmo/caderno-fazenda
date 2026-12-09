@@ -94,6 +94,12 @@
     );
   }
 
+  function attrPosicao(registro) {
+    var pos = registro && typeof registro.fotoPosicao === "string" ? registro.fotoPosicao.trim() : "";
+    if (!/^center \d{1,3}%$/.test(pos)) return "";
+    return ' style="object-position: ' + pos + '"';
+  }
+
   function htmlFoto(registro, classeExtra) {
     var src = srcSegura(registro && registro.foto);
     var classe = "foto" + (classeExtra ? " " + classeExtra : "");
@@ -101,7 +107,7 @@
     var alt = "Foto de " + ((registro && registro.nome) || "animal");
     return (
       '<div class="' + classe + '">' +
-      '<img src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy">' +
+      '<img src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy"' + attrPosicao(registro) + ">" +
       "</div>"
     );
   }
@@ -146,7 +152,7 @@
     return (
       '<a class="cartao" data-animal="' + esc(animal.id) + '" href="#animal/' + encodeURIComponent(animal.id) + '">' +
       '<div class="foto">' + brinco + (srcSegura(animal.foto)
-        ? '<img src="' + esc(srcSegura(animal.foto)) + '" alt="" loading="lazy">'
+        ? '<img src="' + esc(srcSegura(animal.foto)) + '" alt="" loading="lazy"' + attrPosicao(animal) + ">"
         : iconFoto()) +
       "</div>" +
       '<div class="cartao-corpo">' +
