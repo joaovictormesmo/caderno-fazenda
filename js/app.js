@@ -149,6 +149,8 @@
       extra = '<p class="prev">Sem previsão de parto</p>';
     }
     extra += htmlLinhaDl(animal, hoje);
+    var contaLeite = textoCalculoLeite(animal, hoje);
+    if (contaLeite) extra += '<p class="dl ultima-pesagem">' + esc(contaLeite.ultima) + "</p>";
     extra += htmlIndicadoresCard(animal, hoje);
     return (
       '<a class="cartao" data-animal="' + esc(animal.id) + '" href="#animal/' + encodeURIComponent(animal.id) + '">' +
@@ -371,6 +373,36 @@
     });
   }
 
+  function textoCalculoLeite(animal, hoje) {
+    var d = C.detalheLeite(animal, hoje);
+    if (!d) return null;
+    var lista = d.pesagens.map(function (item) { return numeroPt(item.kgDia); }).join(" + ");
+    var quando = d.ultima.data ? " em " + C.formatarData(d.ultima.data) : "";
+    var origem = d.ultima.fonte === "planilha" ? " (planilha)" : "";
+    var acumulada = "";
+    if (d.acum && d.dl && d.dl.tipo === "lactacao") {
+      acumulada = "Acumulada = média × D.L = (" + numeroPt(d.soma) + " ÷ " + d.n + ") × " + d.dl.dias + " = " + numeroPt(d.acum.kg) + " kg";
+    }
+    return {
+      detalhe: d,
+      ultima: "Última pesagem: " + numeroPt(d.ultima.kgDia) + " kg" + quando + origem,
+      media: "Média = soma das pesagens ÷ nº de pesagens = (" + lista + ") ÷ " + d.n + " = " + formatarMedia(d.media) + " kg/dia",
+      acumulada: acumulada,
+    };
+  }
+
+  function htmlEstadoPlanilha() {
+    var info = caderno && caderno.planilha;
+    if (!info) return "";
+    if (info.estado === "ok") {
+      var hora = info.quando ? textoHora(info.quando) : "";
+      return '<p class="nota-planilha" data-testid="estado-planilha">Planilha: ' +
+        info.lidos + (info.lidos === 1 ? " lançamento lido" : " lançamentos lidos") +
+        (hora ? " · atualizado às " + esc(hora) : "") + "</p>";
+    }
+    return '<p class="nota-planilha" data-testid="estado-planilha">Planilha: não foi possível ler. Mostrando o caderno salvo.</p>';
+  }
+
   var NOTA_INDICADORES = "Dias pós-parto = hoje − último parto, e continua depois da secagem. A janela ideal vai do 45º ao 81º dia: com 284 dias de gestação, a concepção até o dia 81 fecha 365 dias (1 cria por ano). IEP real só quando há duas datas de parto; senão, IEP previsto = previsão de parto − último parto. Sem prenhez, o previsto fica em branco.";
 
   function textoMeses(meses) {
@@ -564,22 +596,28 @@
     } else if (!acum) {
       cardAcum = '<article class="metrica" data-testid="producao-acumulada"><p class="rotulo">Produção acumulada</p><p class="numero">—</p><p class="sub">Estimativa indisponível sem pesagem ou sem data de parto</p></article>';
     } else {
+      var conta = textoCalculoLeite(animal, new Date());
       cardAcum = '<article class="metrica" data-testid="producao-acumulada"><p class="rotulo">Produção acumulada</p>' +
         '<p class="numero">' + esc(numeroPt(acum.kg)) + "<small>kg</small></p>" +
-        '<p class="sub">Estimativa arredondada: média ' + esc(formatarMedia(acum.media)) +
-        " kg/dia × D.L " + acum.dias + " dias</p></article>";
+        '<p class="sub">' + esc(conta && conta.acumulada ? conta.acumulada : "Estimativa arredondada") + "</p></article>";
     }
-    return '<section class="metricas" data-testid="lactacao">' +
+    var contaTopo = textoCalculoLeite(animal, new Date());
+    var linhaUltima = contaTopo
+      ? '<p class="dl" data-testid="ultima-pesagem">' + esc(contaTopo.ultima) + "</p>"
+      : "";
+    var formula = contaTopo
+      ? '<p class="nota" data-testid="formula-leite">' + esc(contaTopo.media) +
+        (contaTopo.acumulada ? " " + esc(contaTopo.acumulada) + "." : "") + "</p>"
+      : "";
+    return linhaUltima + '<section class="metricas" data-testid="lactacao">' +
       '<article class="metrica" data-testid="dias-lactacao"><p class="rotulo">Dias em lactação (D.L)</p>' +
       '<p class="numero">' + numero + "</p><p class=\"sub\">" + esc(sub) + "</p></article>" +
-      cardAcum + "</section>";
+      cardAcum + "</section>" + formula;
   }
 
   function htmlGrafico(animal) {
     var leite = animal.leite;
-    var pesagens = leite && leite.pesagens ? leite.pesagens.slice().sort(function (a, b) {
-      return a.mes - b.mes;
-    }) : [];
+    var pesagens = leite && leite.pesagens ? C.ordenarPesagens(leite.pesagens) : [];
     if (!pesagens.length) {
       if (animal.grupo !== "vacas") return "";
       return (
@@ -766,20 +804,25 @@
   }
 
   function linhasLeitePdf(animal, hoje) {
-    var pesagens = animal.leite && animal.leite.pesagens
-      ? animal.leite.pesagens.slice().sort(function (a, b) { return a.mes - b.mes; })
-      : [];
-    var resumo = C.resumoLeite(pesagens);
-    var acum = C.producaoAcumulada(animal, hoje);
+    var conta = textoCalculoLeite(animal, hoje);
     var dl = C.diasEmLactacao(animal, hoje);
     var textoDl = "em aberto";
     if (dl && dl.tipo === "lactacao") textoDl = dl.dias + (dl.dias === 1 ? " dia" : " dias");
     else if (dl && dl.tipo === "seca") textoDl = "Seca";
+    if (!conta) {
+      return [
+        ["Última pesagem", "em aberto"],
+        ["Pico", "em aberto"],
+        ["Média", "em aberto"],
+        ["Produção acumulada", "em aberto"],
+        ["Dias em lactação", textoDl],
+      ];
+    }
     return [
-      ["Última pesagem", pesagens.length ? numeroPt(pesagens[pesagens.length - 1].kgDia) + " kg/dia" : "em aberto"],
-      ["Pico", resumo ? numeroPt(resumo.pico) + " kg/dia" : "em aberto"],
-      ["Média", resumo ? numeroPt(resumo.media) + " kg/dia" : "em aberto"],
-      ["Produção acumulada", acum ? numeroPt(acum.kg) + " kg" : "em aberto"],
+      ["Última pesagem", conta.ultima.replace(/^Última pesagem: /, "")],
+      ["Pico", numeroPt(conta.detalhe.pico) + " kg/dia"],
+      ["Média", conta.media],
+      ["Produção acumulada", conta.acumulada || "em aberto"],
       ["Dias em lactação", textoDl],
     ];
   }
@@ -1185,13 +1228,12 @@
     return (caderno.animais || []).filter(function (animal) {
       return animal.leite && animal.leite.pesagens && animal.leite.pesagens.length;
     }).map(function (animal) {
-      var pesagens = animal.leite.pesagens.slice().sort(function (a, b) { return a.mes - b.mes; });
-      var resumo = C.resumoLeite(pesagens);
+      var detalhe = C.detalheLeite(animal, new Date());
       return {
         nome: animal.nome,
-        ultima: pesagens[pesagens.length - 1].kgDia,
-        pico: resumo.pico,
-        media: resumo.media,
+        ultima: detalhe.ultima.kgDia,
+        pico: detalhe.pico,
+        media: detalhe.media,
       };
     });
   }
@@ -1229,12 +1271,19 @@
     var numero = linhas.length
       ? esc(numeroPt(somaLeite(linhas, campo))) + '<small>kg/dia</small>'
       : traco();
+    var conta = linhas.map(function (linha) {
+      return linha.nome + " " + numeroPt(linha[campo]);
+    }).join(" + ");
+    var soma = linhas.length ? numeroPt(somaLeite(linhas, campo)) : "";
+    var explicacao = linhas.length
+      ? legenda[campo] + ": " + conta + " = " + soma
+      : "Nenhuma pesagem de leite lançada";
     return (
       '<article class="metrica" id="cartao-leite" data-testid="leite-rebanho">' +
       '<div class="metrica-topo"><p class="rotulo">Leite</p><div class="interruptores" role="group" aria-label="Como somar o leite">' +
       botoes + "</div></div>" +
       '<p class="numero">' + numero + "</p>" +
-      '<p class="sub">' + esc(linhas.length ? legenda[campo] : "Nenhuma pesagem de leite lançada") + "</p>" +
+      '<p class="sub" data-testid="conta-rebanho">' + esc(explicacao) + "</p>" +
       htmlBarrasLeite(linhas) +
       "</article>"
     );
@@ -1366,6 +1415,7 @@
       "<h1 class=\"secao\">" + esc(tituloSecao(atual)) + "</h1>" +
       (selo ? '<p class="selo-estado"><span class="ponto" aria-hidden="true"></span>' + esc(selo) + "</p>" : "") +
       contatoHtml(fazenda.contato).replace('class="contato"', 'class="contato-fino"') +
+      htmlEstadoPlanilha() +
       "</aside>" +
       htmlNavegacao(atual, corpo.animal) +
       '<main class="conteudo entrando" data-pronto="1">' + corpo.html + "</main>" +
@@ -1525,18 +1575,26 @@
       return resposta.json();
     })
     .then(function (dados) {
-      return fetch(URL_LANCAMENTOS, { cache: "no-store", mode: "cors" })
+      var urlPlanilha = URL_LANCAMENTOS + "&t=" + Date.now();
+      return fetch(urlPlanilha, { cache: "no-store", mode: "cors" })
         .then(function (resposta) {
-          if (!resposta.ok) return dados;
+          if (!resposta.ok) {
+            dados.planilha = { estado: "erro", quando: new Date() };
+            return dados;
+          }
           return resposta.text().then(function (csv) {
             try {
-              return C.mesclarLancamentos(dados, csv);
+              var mesclado = C.mesclarLancamentos(dados, csv);
+              mesclado.planilha.quando = new Date();
+              return mesclado;
             } catch (erro) {
+              dados.planilha = { estado: "erro", quando: new Date() };
               return dados;
             }
           });
         })
         .catch(function () {
+          dados.planilha = { estado: "erro", quando: new Date() };
           return dados;
         });
     })

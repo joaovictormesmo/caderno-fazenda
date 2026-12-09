@@ -352,6 +352,20 @@ for (const [id, kg] of [["discreta", 10], ["camponesa", 12], ["receita", 3], ["l
   assert(ultima.kgDia === kg && ultima.data === "2026-12-09", "última da planilha " + id);
 }
 assert(calc.mesclarLancamentos(incluido, csvLancamentos).animais.find((a) => a.id === "discreta").leite.pesagens.length === incluido.animais.find((a) => a.id === "discreta").leite.pesagens.length, "segunda leitura não duplica");
+const marcada = mesclado.animais.find((a) => a.id === "discreta").leite.pesagens.find((p) => p.data === "2026-12-09");
+assert(marcada && marcada.fonte === "planilha" && marcada.kgDia === 10, "pesagem confirmada pela planilha");
+const csvAtualizada = [
+  "Data,Animal,Tipo de lançamento,Valor (kg),Touro / produto / dose,Observação,Quem lançou",
+  '09/12/2026,Discreta,Leite (kg),"11,00",,,LANCADOR_X',
+  '10/12/2026,Discreta,Leite (kg),"9,00",,,LANCADOR_X',
+].join("\n");
+const revisada = calc.mesclarLancamentos(dados, csvAtualizada);
+const det = calc.detalheLeite(revisada.animais.find((a) => a.id === "discreta"), new Date(2026, 11, 9));
+assert(det.pesagens.filter((p) => p.data === "2026-12-09").length === 1 && det.pesagens.find((p) => p.data === "2026-12-09").kgDia === 11, "mesma data substitui o kg");
+assert(det.ultima.data === "2026-12-10" && det.ultima.kgDia === 9 && det.ultima.fonte === "planilha", "pesagem nova vira a última");
+assert(det.n === 10 && det.soma === 141 && det.acum.kg === Math.round(det.media * det.dl.dias), "média e acumulada usam a soma real");
+assert(revisada.planilha.estado === "ok" && revisada.planilha.lidos === 2, "lançamentos lidos");
+assert(app.includes("Date.now()") && app.includes("estado-planilha") && app.includes("formula-leite"), "status e conta visíveis");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
 process.exit(falhas ? 1 : 0);
