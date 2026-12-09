@@ -62,13 +62,32 @@ body {
   min-height: 100%;
 }
 
-body {
+html {
   background: var(--fundo);
+}
+
+body {
+  background: transparent;
   color: var(--tinta);
   font-family: var(--fonte);
   font-weight: 400;
   font-size: 1rem;
   line-height: 1.45;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgba(243, 239, 232, 0.72), rgba(243, 239, 232, 0.8)),
+    url("../img/fundo-pasto.jpg");
+  background-size: cover;
+  background-position: center;
+  filter: blur(5px);
+  transform: scale(1.05);
+  pointer-events: none;
 }
 
 body.carregando {
@@ -122,7 +141,7 @@ button {
 }
 
 .moldura {
-  background: var(--moldura);
+  background: rgba(251, 250, 248, 0.94);
   border-radius: 32px;
   box-shadow: var(--sombra);
   min-height: calc(100vh - 2rem);
@@ -308,7 +327,6 @@ button {
 .observacoes,
 .arvore-bloco,
 .vazio,
-.ficha-venda,
 .erro-carga {
   background: var(--cartao);
   border: 1px solid var(--linha);
@@ -535,8 +553,7 @@ button {
 .painel h3,
 .observacoes h3,
 .arvore-bloco h3,
-.vazio h2,
-.ficha-venda h2 {
+.vazio h2 {
   font-weight: 400;
   letter-spacing: -0.03em;
 }
@@ -597,14 +614,12 @@ button {
 }
 
 .vazio,
-.ficha-venda,
 .erro-carga {
   padding: 1.5rem 1.15rem;
   text-align: center;
 }
 
 .vazio p,
-.ficha-venda > p,
 .erro-carga,
 .nota {
   color: var(--mudo);
@@ -622,29 +637,6 @@ button {
   background: var(--cartao-claro);
 }
 
-.ficha-venda {
-  text-align: left;
-}
-
-.selo {
-  display: inline-block;
-  margin: 0 0 0.45rem;
-  padding: 0.16rem 0.55rem;
-  border-radius: 999px;
-  background: #f8efe6;
-  color: #9a6236;
-  font-size: 0.68rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.ficha-venda h2 {
-  margin: 0 0 0.3rem;
-  font-size: 2rem;
-}
-
-.grade-ficha,
 .dados {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -652,7 +644,6 @@ button {
   margin: 0.9rem 0 0;
 }
 
-.grade-ficha div,
 .dados div {
   background: var(--cartao-claro);
   border: 1px solid var(--linha);
@@ -660,7 +651,6 @@ button {
   padding: 0.7rem 0.75rem;
 }
 
-.grade-ficha dt,
 .dados dt {
   margin: 0;
   font-size: 0.68rem;
@@ -670,7 +660,6 @@ button {
   font-weight: 500;
 }
 
-.grade-ficha dd,
 .dados dd {
   margin: 0.28rem 0 0;
   font-size: 1.2rem;
@@ -1087,8 +1076,7 @@ button {
     grid-template-columns: 1fr 1fr;
   }
 
-  .dados,
-  .grade-ficha {
+  .dados {
     grid-template-columns: 1fr 1fr 1fr;
   }
 

@@ -2,7 +2,7 @@
 
 Caderno do rebanho de João Victor Martins e Alexandre de Souza Martins em Jacareí, SP. O site é uma página estática, em português, para mostrar vacas, novilhas e os outros animais a clientes e visitas. Não precisa de servidor: os arquivos abrem no GitHub Pages ou em qualquer hospedagem de arquivos.
 
-Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito — o lado materno da genealogia, galinhas, angola e frangos de peso.
+Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito — o lado materno da genealogia.
 
 ## Ver no computador
 
@@ -124,41 +124,6 @@ O tempo de lactação não usa meses. O navegador calcula **D.L** = hoje − dat
 
 Crie a pasta `fotos`, coloque o arquivo e preencha `foto` com o caminho relativo, por exemplo `fotos/discreta.jpg`. Vazio mostra o espaço “Sem foto”.
 
-### Galinhas, angola e frangos
-
-Não há aves no cadastro. As listas começam vazias:
-
-```json
-"galinhas": [],
-"angolas": []
-```
-
-Para lançar uma ave:
-
-```json
-{
-  "id": "galinha-1",
-  "nome": "",
-  "quantidade": null,
-  "raca": "",
-  "observacoes": "",
-  "foto": ""
-}
-```
-
-Frangos de peso são um lote à venda, não um animal. Os quatro campos ficam `null` até serem preenchidos:
-
-```json
-"frangosDePeso": {
-  "quantidade": null,
-  "pesoMedioKg": null,
-  "idade": null,
-  "preco": null
-}
-```
-
-`preco` pode ser um número em reais (`18.5`) ou um texto. `idade` pode ser um texto, como `"42 dias"`.
-
 ### O que este site não mostra
 
 A aba de gestão financeira da planilha não entra aqui. Não coloque senha, dado bancário ou outra informação particular no JSON: o arquivo vai para o site público.
@@ -182,4 +147,4 @@ Não é preciso alterar a visibilidade por este arquivo. Quem administra o repos
 node test/verificar.js
 ```
 
-O teste confere os 10 animais, os pesos, as datas da planilha, os touros confirmados e que galinhas, angola e frangos seguem em branco.
+O teste confere os 10 animais, os pesos, as datas da planilha e os touros confirmados.

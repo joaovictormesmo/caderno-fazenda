@@ -66,12 +66,9 @@ assert(
 );
 assert(dados.fazenda.contato === "", "contato em branco");
 assert(!jsonBruto.includes("Rebanho do João"), "nome antigo removido");
-assert(Array.isArray(dados.galinhas) && dados.galinhas.length === 0, "galinhas vazias");
-assert(Array.isArray(dados.angolas) && dados.angolas.length === 0, "angolas vazias");
-assert(dados.frangosDePeso.quantidade === null, "frangos quantidade");
-assert(dados.frangosDePeso.pesoMedioKg === null, "frangos peso");
-assert(dados.frangosDePeso.idade === null, "frangos idade");
-assert(dados.frangosDePeso.preco === null, "frangos preço");
+assert(dados.galinhas === undefined && dados.angolas === undefined && dados.frangosDePeso === undefined, "sem aves");
+assert(!/galinha|frango|angola/i.test(jsonBruto + app + css), "sem menção a aves");
+assert(css.includes("fundo-pasto.jpg") && css.includes("blur(5px)") && css.includes("scale(1.05)"), "fundo de pasto");
 assert(!/AgroBrasil|Despesa|gestão financeira|financeiro|R\$/.test(jsonBruto), "sem financeiro");
 
 const touroPorAnimal = {
