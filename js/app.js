@@ -1360,7 +1360,7 @@
       '<p class="nome-fazenda">' + esc(nome) + "</p>" +
       (local ? '<p class="local-fazenda">' + esc(local) + "</p>" : "") +
       (donos.length
-        ? '<p class="papel-donos">Proprietários</p><p class="donos" data-testid="proprietarios">' +
+        ? '<p class="papel-donos">Proprietário</p><p class="donos" data-testid="proprietarios">' +
           donos.map(esc).join("<br>") + "</p>"
         : "") +
       "<h1 class=\"secao\">" + esc(tituloSecao(atual)) + "</h1>" +

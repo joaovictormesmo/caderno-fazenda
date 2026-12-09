@@ -61,11 +61,11 @@ assert(dados.fazenda.nome === "Rebanho Santa Terezinha", "nome da fazenda");
 assert(dados.fazenda.local === "Jacareí, SP", "local");
 assert(
   JSON.stringify(dados.fazenda.responsaveis) ===
-    JSON.stringify(["João Victor Martins", "Alexandre de Souza Martins"]),
-  "proprietários"
+    JSON.stringify(["Alexandre de Souza Martins"]),
+  "proprietário"
 );
 assert(dados.fazenda.contato === "", "contato em branco");
-assert(!jsonBruto.includes("Rebanho do João"), "nome antigo removido");
+assert(app.includes(">Proprietário</p>") && !app.includes("Proprietário" + "s"), "rótulo no singular");
 assert(dados.galinhas === undefined && dados.angolas === undefined && dados.frangosDePeso === undefined, "sem aves");
 assert(!/galinha|frango|angola/i.test(jsonBruto + app + css), "sem menção a aves");
 assert(css.includes("fundo-pasto.jpg") && css.includes("blur(5px)") && css.includes("scale(1.05)"), "fundo de pasto");
