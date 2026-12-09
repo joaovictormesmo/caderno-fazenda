@@ -307,6 +307,9 @@ assert(html.includes('src="js/app.js"'), "js relativo");
 assert(app.includes('fetch("data/animais.json"'), "json relativo");
 assert(!/src=["']\//.test(app) && !/href=["']\//.test(css), "sem raiz absoluta no js/css");
 assert(html.includes('lang="pt-BR"'), "idioma");
+assert(html.includes('id="splash"') && html.includes("Clique para abrir") && html.includes("Toque para entrar"), "abertura");
+assert(html.includes('role="button"') && app.includes("fecharSplash"), "abertura acessível");
+assert(css.includes("pointer: coarse") && css.includes("fundo-pasto.jpg") && css.includes("pulso-splash"), "estilo da abertura");
 assert(css.includes("--dur-entrar") && css.includes("--ease-entrar") && css.includes("--revelar-deslocamento"), "tempos de animação");
 assert(css.includes("prefers-reduced-motion: reduce"), "reduced motion");
 assert(css.includes("@media (hover: hover)"), "hover só com ponteiro");
@@ -365,6 +368,25 @@ assert(det.pesagens.filter((p) => p.data === "2026-12-09").length === 1 && det.p
 assert(det.ultima.data === "2026-12-10" && det.ultima.kgDia === 9 && det.ultima.fonte === "planilha", "pesagem nova vira a última");
 assert(det.n === 10 && det.soma === 141 && det.acum.kg === Math.round(det.media * det.dl.dias), "média e acumulada usam a soma real");
 assert(revisada.planilha.estado === "ok" && revisada.planilha.lidos === 2, "lançamentos lidos");
+const curvaReal = calc.pontosCurva(porId.discreta);
+assert(curvaReal.tipo === "aberto" && curvaReal.semData === 8 && curvaReal.pontos.length === 1, "Discreta ainda sem curva");
+const vacaCurva = {
+  grupo: "vacas",
+  leite: {
+    dataParto: "2026-03-20",
+    pesagens: [
+      { mes: 1, kgDia: 18 },
+      { mes: 2, kgDia: 12, data: "2026-06-18" },
+      { mes: 3, kgDia: 16, data: "2026-05-19" },
+      { mes: 4, kgDia: 10, data: "2026-12-09" },
+    ],
+  },
+};
+const curva = calc.pontosCurva(vacaCurva);
+assert(curva.tipo === "curva" && curva.semData === 1 && curva.pontos.length === 3, "curva só com data");
+assert(curva.pontos[0].data === "2026-05-19" && curva.pontos[0].dl === 60 && curva.pontos[0].kg === 16, "D.L da primeira data");
+assert(curva.pontos[curva.pico].kg === 16 && curva.pontos[curva.ultima].kg === 10 && curva.pontos[curva.ultima].dl === 264, "pico e última");
+assert(calc.pontosCurva({ grupo: "vacas", leite: { pesagens: [{ kgDia: 10, data: "2026-12-09" }] } }).tipo === "aberto", "sem parto não desenha");
 assert(app.includes("Date.now()") && app.includes("estado-planilha") && app.includes("formula-leite"), "status e conta visíveis");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);

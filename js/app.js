@@ -1,6 +1,31 @@
 (function () {
   "use strict";
 
+  var splash = document.getElementById("splash");
+  function fecharSplash() {
+    if (!splash || splash.getAttribute("data-fechando") === "1") return;
+    splash.setAttribute("data-fechando", "1");
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      splash.remove();
+      return;
+    }
+    splash.classList.add("saindo");
+    var retirar = function () {
+      if (splash.parentNode) splash.remove();
+    };
+    splash.addEventListener("transitionend", retirar);
+    window.setTimeout(retirar, 500);
+  }
+  if (splash) {
+    splash.addEventListener("click", fecharSplash);
+    splash.addEventListener("keydown", function (evento) {
+      if (evento.key !== "Enter" && evento.key !== " ") return;
+      evento.preventDefault();
+      fecharSplash();
+    });
+    splash.focus();
+  }
+
   var C = window.CadernoCalculos;
   var app = document.getElementById("app");
   var caderno = null;
@@ -151,6 +176,7 @@
     extra += htmlLinhaDl(animal, hoje);
     var contaLeite = textoCalculoLeite(animal, hoje);
     if (contaLeite) extra += '<p class="dl ultima-pesagem">' + esc(contaLeite.ultima) + "</p>";
+    extra += htmlCurva(animal, false);
     extra += htmlIndicadoresCard(animal, hoje);
     return (
       '<a class="cartao" data-animal="' + esc(animal.id) + '" href="#animal/' + encodeURIComponent(animal.id) + '">' +
@@ -615,6 +641,81 @@
       cardAcum + "</section>" + formula;
   }
 
+  function notaSemData(n) {
+    if (!n) return "";
+    var texto = n === 1
+      ? "1 pesagem sem data não entra no gráfico"
+      : n + " pesagens sem data não entram no gráfico";
+    return '<p class="nota-curva">' + esc(texto) + "</p>";
+  }
+
+  function htmlCurva(animal, grande) {
+    if (!animal || animal.grupo !== "vacas") return "";
+    var curva = C.pontosCurva(animal);
+    var classe = "curva" + (grande ? " curva-grande" : "");
+    if (!curva || curva.tipo !== "curva") {
+      return '<div class="' + classe + '" data-testid="curva">' +
+        '<p class="em-aberto-curva">em aberto</p>' +
+        notaSemData(curva && curva.semData) +
+        "</div>";
+    }
+    var largura = grande ? 520 : 280;
+    var altura = grande ? 210 : 128;
+    var margem = { esq: grande ? 36 : 28, dir: 10, topo: grande ? 28 : 22, baixo: grande ? 26 : 20 };
+    var internoW = largura - margem.esq - margem.dir;
+    var internoH = altura - margem.topo - margem.baixo;
+    var pontos = curva.pontos;
+    var minX = pontos[0].dl;
+    var maxX = pontos[0].dl;
+    var maxY = pontos[0].kg;
+    for (var i = 1; i < pontos.length; i += 1) {
+      if (pontos[i].dl < minX) minX = pontos[i].dl;
+      if (pontos[i].dl > maxX) maxX = pontos[i].dl;
+      if (pontos[i].kg > maxY) maxY = pontos[i].kg;
+    }
+    if (maxX === minX) maxX = minX + 1;
+    if (maxY <= 0) maxY = 1;
+    function xDe(dl) {
+      return margem.esq + ((dl - minX) / (maxX - minX)) * internoW;
+    }
+    function yDe(kg) {
+      return margem.topo + internoH - (kg / maxY) * internoH;
+    }
+    var coords = pontos.map(function (p) {
+      return { x: xDe(p.dl), y: yDe(p.kg), dl: p.dl, kg: p.kg };
+    });
+    var linha = coords.map(function (p, indice) {
+      return (indice ? "L" : "M") + p.x.toFixed(1) + " " + p.y.toFixed(1);
+    }).join(" ");
+    var pico = coords[curva.pico];
+    var ultima = coords[curva.ultima];
+    var mesmo = curva.pico === curva.ultima;
+    var rotulo = "pico " + numeroPt(pico.kg) + " kg · D.L " + pico.dl;
+    var textoX = Math.max(margem.esq, Math.min(pico.x - 8, largura - margem.dir - rotulo.length * 4.6));
+    var textoY = Math.max(12, pico.y - 8);
+    var marcas = coords.map(function (p, indice) {
+      if (indice === curva.pico) return "";
+      var atual = indice === curva.ultima;
+      return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (atual ? "3.4" : "2.2") +
+        '" fill="' + (atual ? "#fff" : "#e09a62") + '" stroke="' + (atual ? "#1c1c1c" : "#d9844a") + '" stroke-width="1.4"/>';
+    }).join("");
+    var picoMarca = '<circle cx="' + pico.x.toFixed(1) + '" cy="' + pico.y.toFixed(1) + '" r="4.5" fill="#c56d32"/>' +
+      (mesmo ? '<circle cx="' + pico.x.toFixed(1) + '" cy="' + pico.y.toFixed(1) + '" r="7" fill="none" stroke="#1c1c1c" stroke-width="1.2"/>' : "");
+    return '<div class="' + classe + '" data-testid="curva">' +
+      '<svg viewBox="0 0 ' + largura + " " + altura + '" role="img" aria-label="Curva de lactação de ' + esc(animal.nome) + '">' +
+      '<line x1="' + margem.esq + '" y1="' + (margem.topo + internoH) + '" x2="' + (largura - margem.dir) + '" y2="' + (margem.topo + internoH) + '" stroke="#efeae4" stroke-width="1"/>' +
+      '<line x1="' + margem.esq + '" y1="' + margem.topo + '" x2="' + margem.esq + '" y2="' + (margem.topo + internoH) + '" stroke="#efeae4" stroke-width="1"/>' +
+      '<text x="' + (margem.esq - 4) + '" y="' + (margem.topo + 4) + '" text-anchor="end" font-family="Outfit, sans-serif" font-size="9" fill="#8d8882">' + numeroPt(maxY) + "</text>" +
+      '<text x="' + (margem.esq - 4) + '" y="' + (margem.topo + internoH) + '" text-anchor="end" font-family="Outfit, sans-serif" font-size="9" fill="#8d8882">0</text>' +
+      '<text x="' + margem.esq + '" y="' + (altura - 6) + '" font-family="Outfit, sans-serif" font-size="9" fill="#8d8882">D.L ' + minX + "</text>" +
+      '<text x="' + (largura - margem.dir) + '" y="' + (altura - 6) + '" text-anchor="end" font-family="Outfit, sans-serif" font-size="9" fill="#8d8882">D.L ' + maxX + "</text>" +
+      '<text x="4" y="11" font-family="Outfit, sans-serif" font-size="9" fill="#8d8882">kg</text>' +
+      '<path d="' + linha + '" fill="none" stroke="#d9844a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>' +
+      marcas + picoMarca +
+      '<text x="' + textoX.toFixed(1) + '" y="' + textoY.toFixed(1) + '" font-family="Outfit, sans-serif" font-size="10" fill="#c56d32">' + esc(rotulo) + "</text>" +
+      "</svg>" + notaSemData(curva.semData) + "</div>";
+  }
+
   function htmlGrafico(animal) {
     var leite = animal.leite;
     var pesagens = leite && leite.pesagens ? C.ordenarPesagens(leite.pesagens) : [];
@@ -623,6 +724,7 @@
       return (
         '<section class="painel" data-testid="leite-vazio">' +
         "<h3>Produção de leite</h3>" +
+        htmlCurva(animal, true) +
         '<p class="nota">Nenhuma pesagem de leite lançada para esta vaca.</p>' +
         "</section>"
       );
@@ -685,6 +787,7 @@
     return (
       '<section class="painel" data-testid="grafico-leite">' +
       "<h3>Produção de leite</h3>" +
+      htmlCurva(animal, true) +
       '<p class="nota">' + esc(notaLactacao(animal, leite)) + "</p>" +
       '<div class="stats">' +
       "<div><span>Pico</span><strong>" + esc(numeroPt(resumo.pico)) + "</strong> kg/dia</div>" +

@@ -99,6 +99,69 @@ body.carregando {
   min-height: 100vh;
 }
 
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1.5rem;
+  text-align: center;
+  color: #fff;
+  cursor: pointer;
+  background:
+    linear-gradient(rgba(28, 24, 18, 0.42), rgba(20, 16, 12, 0.55)),
+    url("../img/fundo-pasto.jpg") center / cover no-repeat;
+}
+
+.splash-miolo {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: center;
+}
+
+.splash-titulo {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3.4rem);
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.splash-acao {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  animation: pulso-splash 1.8s ease-in-out infinite;
+}
+
+.splash-touch {
+  display: none;
+}
+
+.splash.saindo {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-entrar) var(--ease);
+}
+
+@keyframes pulso-splash {
+  0%,
+  100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@media (pointer: coarse) {
+  .splash-desktop {
+    display: none;
+  }
+
+  .splash-touch {
+    display: block;
+  }
+}
+
 img {
   max-width: 100%;
   display: block;
@@ -322,6 +385,32 @@ button {
   color: var(--mudo);
   font-size: 0.82rem;
   line-height: 1.35;
+}
+
+.curva {
+  margin-top: 0.45rem;
+}
+
+.curva svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.curva-grande {
+  margin: 0.2rem 0 0.8rem;
+}
+
+.em-aberto-curva,
+.nota-curva {
+  margin: 0.25rem 0 0;
+  color: #c4beb6;
+  font-size: 0.82rem;
+}
+
+.nota-curva {
+  color: var(--mudo);
+  font-size: 0.75rem;
 }
 
 .conteudo {
@@ -1469,8 +1558,13 @@ button {
   .revelar.aguardando,
   .conteudo,
   .conteudo.saindo,
-  .nav-icone a svg {
+  .nav-icone a svg,
+  .splash-acao {
     opacity: 1 !important;
+  }
+
+  .splash-acao {
+    animation: none !important;
   }
 
   .cartao::after,
@@ -1491,6 +1585,10 @@ button {
 }
 
 @media print {
+  .splash {
+    display: none;
+  }
+
   html,
   body {
     height: auto;

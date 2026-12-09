@@ -531,6 +531,44 @@
     return copia;
   }
 
+  function pontosCurva(animal) {
+    var pesagens = (animal && animal.leite && animal.leite.pesagens) || [];
+    var semData = 0;
+    var partoIso = dataUltimoParto(animal);
+    var parto = parseISODate(partoIso);
+    var pontos = [];
+    for (var i = 0; i < pesagens.length; i += 1) {
+      var item = pesagens[i];
+      var dia = item && item.data ? parseISODate(item.data) : null;
+      if (!dia) {
+        semData += 1;
+        continue;
+      }
+      if (!parto) continue;
+      var dl = diffDays(parto, dia);
+      if (dl < 0) continue;
+      pontos.push({ dl: dl, kg: Number(item.kgDia), data: item.data });
+    }
+    pontos.sort(function (a, b) {
+      if (a.dl !== b.dl) return a.dl - b.dl;
+      return a.data < b.data ? -1 : a.data > b.data ? 1 : 0;
+    });
+    if (!parto || pontos.length < 2) {
+      return { tipo: "aberto", semData: semData, pontos: pontos };
+    }
+    var pico = 0;
+    for (var j = 1; j < pontos.length; j += 1) {
+      if (pontos[j].kg > pontos[pico].kg) pico = j;
+    }
+    return {
+      tipo: "curva",
+      semData: semData,
+      pontos: pontos,
+      pico: pico,
+      ultima: pontos.length - 1,
+    };
+  }
+
   function textoDias(dias) {
     if (dias === 0) {
       return { numero: "Hoje", legenda: "parto previsto para hoje" };
@@ -574,5 +612,6 @@
     mesclarLancamentos: mesclarLancamentos,
     ordenarPesagens: ordenarPesagens,
     detalheLeite: detalheLeite,
+    pontosCurva: pontosCurva,
   };
 });
