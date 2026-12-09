@@ -122,6 +122,10 @@ O tempo de lactação não usa meses. O navegador calcula **D.L** = hoje − dat
 
 Os indicadores de parto também usam a data de hoje. **Dias pós-parto** = hoje − último parto, e continua depois da secagem. A **janela ideal** vai do 45º ao 81º dia (gestação de 284 dias: concepção até o dia 81 fecha 365 dias). Vaca prenhe mostra se a IA caiu dentro ou fora dessa meta. O **IEP** real só aparece com duas datas de parto no caderno. Sem a segunda, o site mostra o IEP previsto (previsão de parto − último parto) ou “— (sem prenhez)”. Sem data de parto, os três campos ficam em aberto.
 
+### Ficha em PDF
+
+Na ficha de cada animal, **Baixar PDF** gera um arquivo neste aparelho, com o nome `ficha-` e o identificador, por exemplo `ficha-discreta.pdf`. A biblioteca fica em `js/vendor/` e só é carregada nesse clique. Os números são os mesmos da página, na data de hoje. O que não foi lançado sai como “em aberto”; na genealogia, o que não foi informado sai como “não informado”.
+
 ### Fotos
 
 As fotos dos animais ficam em `img/animais/`. Preencha `foto` com o caminho relativo, por exemplo `img/animais/discreta.jpg`. Vazio mostra o espaço “Sem foto”.

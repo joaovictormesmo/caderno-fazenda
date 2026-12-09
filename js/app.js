@@ -735,6 +735,309 @@
     return null;
   }
 
+  function aberto(valor) {
+    return emBranco(valor) ? "em aberto" : String(valor);
+  }
+
+  function linhasGenealogiaPdf(animal) {
+    var g = animal.genealogia || {};
+    var catalogo = (caderno && caderno.touros) || {};
+    var touro = g.touro && catalogo[g.touro] ? catalogo[g.touro] : null;
+    var mae = pessoaMae(g.mae);
+    function conhecido(pessoa) {
+      var nome = nomeRegistro(pessoa);
+      return nome || "não informado";
+    }
+    var pai = "não informado";
+    if (touro && String(touro.nome || "").trim()) {
+      var partes = [touro.nome];
+      if (!emBranco(touro.raca)) partes.push(touro.raca);
+      if (!emBranco(touro.registro)) partes.push("registro " + touro.registro);
+      pai = partes.join(" · ");
+    }
+    return [
+      ["Pai", pai],
+      ["Mãe", mae ? nomeRegistro(mae) : "não informado"],
+      ["Avô paterno", conhecido(touro && touro.pai)],
+      ["Avó paterna", conhecido(touro && touro.mae)],
+      ["Avô materno", conhecido(g.avoMaterno)],
+      ["Avó materna", conhecido(g.avoMaterna)],
+    ];
+  }
+
+  function linhasLeitePdf(animal, hoje) {
+    var pesagens = animal.leite && animal.leite.pesagens
+      ? animal.leite.pesagens.slice().sort(function (a, b) { return a.mes - b.mes; })
+      : [];
+    var resumo = C.resumoLeite(pesagens);
+    var acum = C.producaoAcumulada(animal, hoje);
+    var dl = C.diasEmLactacao(animal, hoje);
+    var textoDl = "em aberto";
+    if (dl && dl.tipo === "lactacao") textoDl = dl.dias + (dl.dias === 1 ? " dia" : " dias");
+    else if (dl && dl.tipo === "seca") textoDl = "Seca";
+    return [
+      ["Última pesagem", pesagens.length ? numeroPt(pesagens[pesagens.length - 1].kgDia) + " kg/dia" : "em aberto"],
+      ["Pico", resumo ? numeroPt(resumo.pico) + " kg/dia" : "em aberto"],
+      ["Média", resumo ? numeroPt(resumo.media) + " kg/dia" : "em aberto"],
+      ["Produção acumulada", acum ? numeroPt(acum.kg) + " kg" : "em aberto"],
+      ["Dias em lactação", textoDl],
+    ];
+  }
+
+  function linhasReproPdf(animal, hoje) {
+    var ind = C.indicadoresRepro(animal, hoje);
+    if (!ind || ind.tipo !== "vaca") {
+      return [
+        ["Último parto", "em aberto"],
+        ["Dias pós-parto", "em aberto"],
+        ["Janela ideal", "em aberto"],
+        ["IA / touro da gestação", "em aberto"],
+        ["Previsão de parto", "em aberto"],
+        ["Secagem", "em aberto"],
+        ["IEP", "em aberto"],
+      ];
+    }
+    var datas = C.datasReprodutivas(animal, hoje);
+    var touro = C.touroDaGestacao(animal);
+    var janela = textoJanela(ind);
+    var iep = textoIep(ind.iep);
+    var textoJanelaLinha = janela.datas + " · " + janela.rotulo + (janela.extra ? " · " + janela.extra : "");
+    var textoIepLinha = (iep.rotulo === "IEP" ? "" : iep.rotulo + " ") + iep.valor;
+    if (iep.extra) textoIepLinha += " (" + iep.extra + ")";
+    var touroTexto = "em aberto";
+    if (touro) {
+      touroTexto = touro.nome + (touro.anotacao ? " (" + touro.anotacao + ")" : "") + " · " + C.formatarData(touro.data);
+    }
+    return [
+      ["Último parto", C.formatarData(ind.ultimoParto) || "em aberto"],
+      ["Dias pós-parto", String(ind.diasPosParto)],
+      ["Janela ideal", textoJanelaLinha],
+      ["IA / touro da gestação", touroTexto],
+      ["Previsão de parto", datas ? C.formatarData(C.paraISO(datas.parto)) : "em aberto"],
+      ["Secagem", datas ? C.formatarData(C.paraISO(datas.secagem)) : "em aberto"],
+      ["IEP", textoIepLinha],
+    ];
+  }
+
+  function secoesPdf(animal, hoje) {
+    return [
+      ["Identificação", [
+        ["Nome", aberto(animal.nome)],
+        ["Brinco", animal.numero == null || animal.numero === "" ? "em aberto" : String(animal.numero)],
+        ["Categoria", aberto(animal.categoria)],
+        ["Raça", aberto(animal.raca)],
+      ]],
+      ["Peso", [
+        ["Peso", emBranco(animal.pesoKg) ? "em aberto" : numeroPt(animal.pesoKg) + " kg"],
+        ["Data da pesagem", animal.dataPesagem ? C.formatarData(animal.dataPesagem) : "em aberto"],
+      ]],
+      ["Produção de leite", linhasLeitePdf(animal, hoje)],
+      ["Reprodução", linhasReproPdf(animal, hoje)],
+      ["Genealogia", linhasGenealogiaPdf(animal)],
+    ];
+  }
+
+  function carregarScript(src) {
+    return new Promise(function (resolve, reject) {
+      if (window.jspdf && window.jspdf.jsPDF) return resolve(window.jspdf);
+      var s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = function () {
+        if (window.jspdf && window.jspdf.jsPDF) resolve(window.jspdf);
+        else reject(new Error("pdf"));
+      };
+      s.onerror = function () { reject(new Error("pdf")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function paraBase64(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var partes = [];
+    var passo = 0x8000;
+    for (var i = 0; i < bytes.length; i += passo) {
+      partes.push(String.fromCharCode.apply(null, bytes.subarray(i, i + passo)));
+    }
+    return btoa(partes.join(""));
+  }
+
+  function baixarBytes(bytes, nome) {
+    var blob = new Blob([bytes], { type: "application/pdf" });
+    var url = URL.createObjectURL(blob);
+    var ios = /iP(ad|hone|od)/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (!ios && typeof document.createElement("a").download === "string") {
+      var ancora = document.createElement("a");
+      ancora.href = url;
+      ancora.download = nome;
+      ancora.rel = "noopener";
+      document.body.appendChild(ancora);
+      ancora.click();
+      ancora.remove();
+    } else {
+      var janela = window.open(url, "_blank", "noopener");
+      if (!janela) window.location.href = url;
+    }
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+  }
+
+  function recortarFoto(url, posicao) {
+    return fetch(url).then(function (resposta) {
+      if (!resposta.ok) throw new Error("foto");
+      return resposta.blob();
+    }).then(function (blob) {
+      return createImageBitmap(blob);
+    }).then(function (bitmap) {
+      var largura = 440;
+      var altura = 580;
+      var tela = document.createElement("canvas");
+      tela.width = largura;
+      tela.height = altura;
+      var ctx = tela.getContext("2d");
+      var escala = Math.max(largura / bitmap.width, altura / bitmap.height);
+      var dw = bitmap.width * escala;
+      var dh = bitmap.height * escala;
+      var fracao = 0.3;
+      var casa = /([0-9.]+)\s*%/.exec(posicao || "");
+      if (casa) fracao = Math.min(1, Math.max(0, Number(casa[1]) / 100));
+      var ox = (largura - dw) / 2;
+      var oy = altura * fracao - dh * fracao;
+      ctx.drawImage(bitmap, ox, oy, dw, dh);
+      return new Promise(function (resolve) {
+        tela.toBlob(function (saida) {
+          if (!saida) return resolve(null);
+          saida.arrayBuffer().then(resolve);
+        }, "image/jpeg", 0.86);
+      });
+    }).catch(function () { return null; });
+  }
+
+  function montarPdf(jspdf, fontes, foto, animal, hoje) {
+    var JsPDF = jspdf.jsPDF;
+    var doc = new JsPDF({ unit: "pt", format: "a4", compress: true });
+    doc.addFileToVFS("Outfit-Regular.ttf", paraBase64(fontes.regular));
+    doc.addFont("Outfit-Regular.ttf", "Outfit", "normal");
+    doc.addFileToVFS("Outfit-Medium.ttf", paraBase64(fontes.medio));
+    doc.addFont("Outfit-Medium.ttf", "Outfit", "bold");
+    doc.setFont("Outfit", "normal");
+    var fazenda = (caderno && caderno.fazenda) || {};
+    var donos = nomesResponsaveis(fazenda);
+    var donosTexto = donos.length ? donos.join(" e ") : "em aberto";
+    var local = emBranco(fazenda.local) ? "em aberto" : fazenda.local;
+    var nomeFazenda = emBranco(fazenda.nome) ? "Rebanho Santa Terezinha" : fazenda.nome;
+    doc.setProperties({ title: "Ficha de " + (animal.nome || "animal"), creator: nomeFazenda });
+
+    var margem = 32;
+    var y = 108;
+    var fotoLargura = foto ? 118 : 0;
+    var fotoAltura = foto ? 156 : 0;
+    var fotoTopo = 100;
+
+    doc.setFillColor(248, 244, 239);
+    doc.rect(0, 0, 595.28, 84, "F");
+    doc.setFillColor(217, 132, 74);
+    doc.rect(0, 84, 595.28, 3, "F");
+    doc.setTextColor(28, 28, 28);
+    doc.setFont("Outfit", "bold");
+    doc.setFontSize(16);
+    doc.text(nomeFazenda, margem, 36);
+    doc.setFont("Outfit", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(120, 116, 110);
+    doc.text(local + "  ·  " + donosTexto, margem, 54);
+    doc.text("Ficha gerada em " + C.formatarData(C.paraISO(hoje)), margem, 68);
+
+    if (foto) {
+      doc.addImage("data:image/jpeg;base64," + paraBase64(foto), "JPEG", 595.28 - margem - fotoLargura, fotoTopo, fotoLargura, fotoAltura);
+    }
+
+    function aoLado() {
+      return !!foto && y < fotoTopo + fotoAltura + 6;
+    }
+    function larguraUtil() {
+      return 595.28 - margem * 2 - (aoLado() ? fotoLargura + 16 : 0);
+    }
+    function garantir(altura) {
+      if (y + altura <= 812) return;
+      doc.addPage();
+      y = 40;
+    }
+    function titulo(texto) {
+      garantir(26);
+      y += 10;
+      doc.setFont("Outfit", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(180, 96, 42);
+      doc.text(texto.toUpperCase(), margem, y);
+      y += 4;
+      doc.setDrawColor(230, 224, 214);
+      doc.setLineWidth(0.4);
+      doc.line(margem, y, margem + larguraUtil(), y);
+      y += 14;
+    }
+    function par(rotulo, valor) {
+      var larguraValor = Math.max(90, larguraUtil() - 148);
+      doc.setFont("Outfit", "normal");
+      doc.setFontSize(10);
+      var linhas = doc.splitTextToSize(String(valor), larguraValor);
+      garantir(linhas.length * 13 + 4);
+      doc.setFont("Outfit", "bold");
+      doc.setFontSize(9);
+      doc.setTextColor(120, 116, 110);
+      doc.text(rotulo, margem, y);
+      doc.setFont("Outfit", "normal");
+      doc.setFontSize(10);
+      doc.setTextColor(28, 28, 28);
+      linhas.forEach(function (linha, indice) {
+        doc.text(linha, margem + 148, y + indice * 13);
+      });
+      y += linhas.length * 13 + 4;
+    }
+
+    secoesPdf(animal, hoje).forEach(function (secao) {
+      titulo(secao[0]);
+      if (secao[0] === "Identificação" && !foto) par("Foto", "em aberto");
+      secao[1].forEach(function (linha) { par(linha[0], linha[1]); });
+    });
+
+    garantir(20);
+    y += 8;
+    doc.setFont("Outfit", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(120, 116, 110);
+    doc.text("Valores calculados neste aparelho, na data da ficha.", margem, y);
+    return doc.output("arraybuffer");
+  }
+
+  function gerarPdfDoAnimal(animal, botao) {
+    if (botao.disabled) return;
+    var rotulo = botao.textContent;
+    botao.disabled = true;
+    botao.textContent = "Gerando…";
+    var hoje = new Date();
+    var foto = srcSegura(animal.foto)
+      ? recortarFoto(srcSegura(animal.foto), animal.fotoPosicao || "center 30%")
+      : Promise.resolve(null);
+    Promise.all([
+      carregarScript("js/vendor/jspdf.umd.min.js"),
+      fetch("fonts/outfit-400.ttf").then(function (r) { if (!r.ok) throw new Error("fonte"); return r.arrayBuffer(); }),
+      fetch("fonts/outfit-500.ttf").then(function (r) { if (!r.ok) throw new Error("fonte"); return r.arrayBuffer(); }),
+      foto,
+    ]).then(function (partes) {
+      return montarPdf(partes[0], { regular: partes[1], medio: partes[2] }, partes[3], animal, hoje);
+    }).then(function (bytes) {
+      var nome = "ficha-" + String(animal.id).replace(/[^a-z0-9-]+/gi, "") + ".pdf";
+      baixarBytes(bytes, nome || "ficha.pdf");
+    }).catch(function (erro) {
+      console.error(erro);
+      botao.textContent = "Tentar de novo";
+    }).then(function () {
+      botao.disabled = false;
+      if (botao.textContent === "Gerando…") botao.textContent = rotulo;
+    });
+  }
+
   function htmlDetalhe(animal) {
     var hoje = new Date();
     var status = C.statusReprodutivo(animal, hoje);
@@ -765,7 +1068,10 @@
 
     return (
       '<article class="ficha" data-testid="detalhe" data-animal="' + esc(animal.id) + '">' +
+      '<div class="acoes-ficha">' +
       '<a class="voltar" href="#' + esc(animal.grupo) + '">' + esc(VOLTAR[animal.grupo] || "Voltar") + "</a>" +
+      '<button type="button" class="baixar-pdf" data-testid="baixar-pdf" data-baixar-pdf="' + esc(animal.id) + '">Baixar PDF</button>' +
+      "</div>" +
       '<header class="cabeca-ficha">' +
       htmlFoto(animal, "foto-grande") +
       "<div>" +
@@ -1187,6 +1493,14 @@
       }
     });
     document.addEventListener("click", function (evento) {
+      var pdfBotao = evento.target.closest ? evento.target.closest("[data-baixar-pdf]") : null;
+      if (pdfBotao) {
+        evento.preventDefault();
+        var idPdf = pdfBotao.getAttribute("data-baixar-pdf");
+        var animalPdf = (caderno.animais || []).filter(function (item) { return item.id === idPdf; })[0];
+        if (animalPdf) gerarPdfDoAnimal(animalPdf, pdfBotao);
+        return;
+      }
       var botao = evento.target.closest ? evento.target.closest("[data-leite]") : null;
       if (!botao) return;
       evento.preventDefault();

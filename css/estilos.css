@@ -716,6 +716,28 @@ button {
   gap: 0.8rem;
 }
 
+.acoes-ficha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.8rem;
+}
+
+.baixar-pdf {
+  min-height: 40px;
+  padding: 0.25rem 0.85rem;
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.baixar-pdf:disabled {
+  color: var(--mudo);
+}
+
 .voltar {
   display: inline-flex;
   align-items: center;
