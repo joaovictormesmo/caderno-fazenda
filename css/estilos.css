@@ -1149,9 +1149,109 @@ button {
   text-align: left;
 }
 
+@media (max-width: 719px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .palco {
+    height: 100dvh;
+    overflow: hidden;
+    padding-bottom: calc(4.8rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .moldura {
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .coluna {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    margin: -0.35rem -0.15rem 0.2rem;
+    padding: 0.15rem 0.15rem 0.45rem;
+    background: rgba(251, 250, 248, 0.96);
+  }
+
+  .saudacao,
+  .nome-fazenda,
+  .local-fazenda,
+  .papel-donos,
+  .donos,
+  .contato-fino {
+    display: none;
+  }
+
+  .relogio {
+    font-size: 1.7rem;
+  }
+
+  .data-hoje {
+    margin-top: 0.05rem;
+  }
+
+  .secao {
+    margin: 0.35rem 0 0;
+    font-size: 1.45rem;
+  }
+
+  .nav-icone {
+    position: fixed;
+    left: 50%;
+    bottom: calc(0.7rem + env(safe-area-inset-bottom, 0px));
+    top: auto;
+    transform: translateX(-50%);
+    z-index: 7;
+    margin-top: 0;
+    box-shadow: 0 8px 24px rgba(70, 60, 45, 0.12);
+  }
+
+  .conteudo {
+    padding-bottom: 0.4rem;
+  }
+}
+
 @media (min-width: 720px) {
   .palco {
     padding: 1.25rem;
+  }
+
+  .moldura {
+    --coluna-largura: 220px;
+    --folga: 0.75rem;
+    display: grid;
+    grid-template-columns: var(--coluna-largura) 72px minmax(0, 1fr);
+    column-gap: var(--folga);
+    align-items: start;
+  }
+
+  .coluna {
+    position: fixed;
+    top: calc(1.25rem + 1.35rem);
+    left: calc(1.25rem + 1.15rem);
+    width: var(--coluna-largura);
+    max-height: calc(100vh - 2.6rem);
+    overflow: auto;
+    z-index: 4;
+  }
+
+  .conteudo {
+    grid-column: 3;
+  }
+
+  .nav-icone {
+    position: fixed;
+    top: 50%;
+    left: calc(1.25rem + 1.15rem + var(--coluna-largura) + var(--folga));
+    transform: translateY(-50%);
+    flex-direction: column;
+    width: 60px;
+    margin-top: 0;
+    z-index: 4;
   }
 
   .metricas,
@@ -1188,21 +1288,23 @@ button {
   }
 
   .moldura {
+    --coluna-largura: 250px;
+    --folga: 0.8rem;
     display: grid;
-    grid-template-columns: 250px 72px minmax(0, 1fr);
-    gap: 1.2rem 0.8rem;
+    grid-template-columns: var(--coluna-largura) 72px minmax(0, 1fr);
+    gap: 1.2rem var(--folga);
     align-items: start;
     padding: 1.7rem 1.5rem 1.8rem 1.6rem;
     min-height: calc(100vh - 2.8rem);
   }
 
+  .coluna {
+    top: calc(1.4rem + 1.7rem);
+    left: calc(1.6rem + 1.6rem);
+  }
+
   .nav-icone {
-    flex-direction: column;
-    width: 60px;
-    margin-top: 4.6rem;
-    align-self: start;
-    position: sticky;
-    top: 1.2rem;
+    left: calc(1.6rem + 1.6rem + var(--coluna-largura) + var(--folga));
   }
 
   .metricas {
@@ -1390,8 +1492,17 @@ button {
 }
 
 @media print {
+  html,
   body {
+    height: auto;
+    overflow: visible;
     background: white;
+  }
+
+  .palco,
+  .moldura {
+    height: auto;
+    overflow: visible;
   }
 
   .moldura,
@@ -1399,5 +1510,17 @@ button {
   .metrica,
   .painel {
     box-shadow: none;
+  }
+
+  .coluna,
+  .nav-icone {
+    position: static;
+    transform: none;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .conteudo {
+    padding-bottom: 0;
   }
 }
