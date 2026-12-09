@@ -422,21 +422,53 @@
     return "";
   }
 
+  function ordenarPesagens(pesagens) {
+    return (pesagens || []).slice().sort(function (a, b) {
+      if (a.data && b.data && a.data !== b.data) return a.data < b.data ? -1 : 1;
+      if (a.data && !b.data) return 1;
+      if (!a.data && b.data) return -1;
+      return (Number(a.mes) || 0) - (Number(b.mes) || 0);
+    });
+  }
+
+  function detalheLeite(animal, hoje) {
+    if (!animal || !animal.leite || !animal.leite.pesagens || !animal.leite.pesagens.length) return null;
+    var pesagens = ordenarPesagens(animal.leite.pesagens);
+    var resumo = resumoLeite(pesagens);
+    if (!resumo) return null;
+    var soma = 0;
+    for (var i = 0; i < pesagens.length; i += 1) soma += Number(pesagens[i].kgDia);
+    return {
+      pesagens: pesagens,
+      ultima: pesagens[pesagens.length - 1],
+      pico: resumo.pico,
+      media: resumo.media,
+      soma: soma,
+      n: pesagens.length,
+      dl: diasEmLactacao(animal, hoje),
+      acum: producaoAcumulada(animal, hoje),
+    };
+  }
+
   function acrescentarLeite(animal, linha) {
     var kg = parseNumeroPt(linha.valor);
-    if (kg == null || !linha.data) return;
+    if (kg == null || !linha.data) return false;
     if (!animal.leite) animal.leite = { dataParto: null, pesagens: [] };
     if (!animal.leite.pesagens) animal.leite.pesagens = [];
     var pesagens = animal.leite.pesagens;
-    var repetida = pesagens.some(function (item) {
-      return item.data === linha.data && Number(item.kgDia) === kg;
-    });
-    if (repetida) return;
+    for (var i = 0; i < pesagens.length; i += 1) {
+      if (pesagens[i].data === linha.data) {
+        pesagens[i].kgDia = kg;
+        pesagens[i].fonte = "planilha";
+        return true;
+      }
+    }
     var maximo = 0;
     pesagens.forEach(function (item) {
       if (Number(item.mes) > maximo) maximo = Number(item.mes);
     });
-    pesagens.push({ mes: maximo + 1, kgDia: kg, data: linha.data });
+    pesagens.push({ mes: maximo + 1, kgDia: kg, data: linha.data, fonte: "planilha" });
+    return true;
   }
 
   function acrescentarPeso(animal, linha) {
@@ -483,7 +515,10 @@
   function mesclarLancamentos(caderno, csv) {
     var copia = JSON.parse(JSON.stringify(caderno || {}));
     var animais = copia.animais || [];
+    var lidos = 0;
     analisarLancamentos(csv).forEach(function (linha) {
+      if (!linha.animal && !linha.tipo) return;
+      lidos += 1;
       var animal = acharAnimal(animais, linha.animal);
       if (!animal) return;
       var tipo = tipoLancamento(linha.tipo);
@@ -492,6 +527,7 @@
       else if (tipo === "parto") acrescentarParto(animal, linha);
       else if (tipo === "ia") acrescentarIa(animal, linha);
     });
+    copia.planilha = { estado: "ok", lidos: lidos };
     return copia;
   }
 
@@ -536,5 +572,7 @@
     parseISODate: parseISODate,
     analisarLancamentos: analisarLancamentos,
     mesclarLancamentos: mesclarLancamentos,
+    ordenarPesagens: ordenarPesagens,
+    detalheLeite: detalheLeite,
   };
 });

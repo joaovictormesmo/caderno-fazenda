@@ -313,8 +313,15 @@ button {
   opacity: 1;
 }
 
-.contato-fino {
+.contato-fino,
+.nota-planilha {
   margin-top: 0.8rem;
+}
+
+.nota-planilha {
+  color: var(--mudo);
+  font-size: 0.82rem;
+  line-height: 1.35;
 }
 
 .conteudo {
