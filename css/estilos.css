@@ -48,6 +48,9 @@
   --ease-entrar: cubic-bezier(0.22, 1, 0.36, 1);
   --revelar-deslocamento: 20px;
   --revelar-passo: 40ms;
+  --barra-topo: 0.7rem;
+  --barra-altura: calc(44px + 0.7rem);
+  --abaixo-barra: calc(var(--barra-topo) + var(--barra-altura) + 0.55rem);
 }
 
 *,
@@ -252,9 +255,15 @@ button {
   background: #f3f1ed;
   border-radius: 999px;
   padding: 0.35rem;
-  margin-top: 0.4rem;
+  margin-top: 0;
   width: fit-content;
-  max-width: 100%;
+  max-width: calc(100vw - 1.4rem);
+  position: fixed;
+  left: 50%;
+  top: var(--barra-topo);
+  transform: translateX(-50%);
+  z-index: 8;
+  box-shadow: 0 8px 24px rgba(70, 60, 45, 0.12);
 }
 
 .nav-icone::-webkit-scrollbar {
@@ -1159,7 +1168,8 @@ button {
   .palco {
     height: 100dvh;
     overflow: hidden;
-    padding-bottom: calc(4.8rem + env(safe-area-inset-bottom, 0px));
+    padding-top: var(--abaixo-barra);
+    padding-bottom: 0.8rem;
   }
 
   .moldura {
@@ -1199,59 +1209,49 @@ button {
     font-size: 1.45rem;
   }
 
-  .nav-icone {
-    position: fixed;
-    left: 50%;
-    bottom: calc(0.7rem + env(safe-area-inset-bottom, 0px));
-    top: auto;
-    transform: translateX(-50%);
-    z-index: 7;
-    margin-top: 0;
-    box-shadow: 0 8px 24px rgba(70, 60, 45, 0.12);
-  }
-
   .conteudo {
     padding-bottom: 0.4rem;
   }
 }
 
 @media (min-width: 720px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
   .palco {
-    padding: 1.25rem;
+    height: 100dvh;
+    overflow: hidden;
+    padding: var(--abaixo-barra) 1.25rem 1rem;
   }
 
   .moldura {
     --coluna-largura: 220px;
-    --folga: 0.75rem;
     display: grid;
-    grid-template-columns: var(--coluna-largura) 72px minmax(0, 1fr);
-    column-gap: var(--folga);
+    grid-template-columns: var(--coluna-largura) minmax(0, 1fr);
+    column-gap: 1.2rem;
     align-items: start;
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+    padding-top: 1.15rem;
+    padding-bottom: 1.6rem;
   }
 
   .coluna {
     position: fixed;
-    top: calc(1.25rem + 1.35rem);
+    top: var(--abaixo-barra);
     left: calc(1.25rem + 1.15rem);
     width: var(--coluna-largura);
-    max-height: calc(100vh - 2.6rem);
+    max-height: calc(100vh - var(--abaixo-barra) - 1rem);
     overflow: auto;
     z-index: 4;
   }
 
   .conteudo {
-    grid-column: 3;
-  }
-
-  .nav-icone {
-    position: fixed;
-    top: 50%;
-    left: calc(1.25rem + 1.15rem + var(--coluna-largura) + var(--folga));
-    transform: translateY(-50%);
-    flex-direction: column;
-    width: 60px;
-    margin-top: 0;
-    z-index: 4;
+    grid-column: 2;
   }
 
   .metricas,
@@ -1284,27 +1284,20 @@ button {
 
 @media (min-width: 1080px) {
   .palco {
-    padding: 1.4rem 1.6rem;
+    padding: var(--abaixo-barra) 1.6rem 1.1rem;
   }
 
   .moldura {
     --coluna-largura: 250px;
-    --folga: 0.8rem;
     display: grid;
-    grid-template-columns: var(--coluna-largura) 72px minmax(0, 1fr);
-    gap: 1.2rem var(--folga);
+    grid-template-columns: var(--coluna-largura) minmax(0, 1fr);
+    gap: 1.2rem;
     align-items: start;
-    padding: 1.7rem 1.5rem 1.8rem 1.6rem;
-    min-height: calc(100vh - 2.8rem);
+    padding: 1.2rem 1.5rem 1.8rem 1.6rem;
   }
 
   .coluna {
-    top: calc(1.4rem + 1.7rem);
     left: calc(1.6rem + 1.6rem);
-  }
-
-  .nav-icone {
-    left: calc(1.6rem + 1.6rem + var(--coluna-largura) + var(--folga));
   }
 
   .metricas {
