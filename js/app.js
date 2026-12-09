@@ -185,10 +185,21 @@
     return pessoa.registro ? nome + " · " + pessoa.registro : nome;
   }
 
+  function pessoaMae(valor) {
+    if (!valor) return null;
+    if (typeof valor === "string") {
+      var nome = valor.trim();
+      return nome ? { nome: nome } : null;
+    }
+    if (typeof valor === "object" && String(valor.nome || "").trim()) return valor;
+    return null;
+  }
+
   function htmlGenealogia(animal, temTouro) {
     var g = animal.genealogia || {};
     var catalogo = (caderno && caderno.touros) || {};
     var touro = g.touro && catalogo[g.touro] ? catalogo[g.touro] : null;
+    var mae = pessoaMae(g.mae);
     var semAncestrais = touro && touro.ancestraisInformados === false;
 
     function textoAncestral(pessoa) {
@@ -197,23 +208,35 @@
       return semAncestrais ? "não informado" : "";
     }
 
-    function no(papel, valor, extra) {
+    function no(papel, valor, extra, fotoSrc) {
       var conhecido = !emBranco(valor) && valor !== "não informado";
       var miolo = conhecido ? esc(valor) : (valor === "não informado"
         ? '<span class="nao-informado">não informado</span>'
         : traco());
+      var src = srcSegura(fotoSrc);
+      var retrato = src
+        ? '<img class="retrato" src="' + esc(src) + '" alt="' + esc(conhecido ? "Foto de " + valor : "") + '" loading="lazy">'
+        : "";
       return (
-        '<div class="no' + (conhecido ? " preenchido" : "") + (extra ? " " + extra : "") + '">' +
+        '<div class="no' + (conhecido ? " preenchido" : "") + (retrato ? " com-foto" : "") + (extra ? " " + extra : "") + '">' +
         '<span class="papel">' + esc(papel) + "</span>" +
-        '<span class="valor">' + miolo + "</span></div>"
+        '<span class="valor">' + miolo + "</span>" + retrato + "</div>"
       );
     }
 
     var avosTouro = (touro && touro.avos) || {};
     var bisavos = (touro && touro.bisavos) || {};
+    function ladoMaterno(campo) {
+      var texto = typeof g[campo] === "string" ? g[campo] : "";
+      if (!emBranco(texto)) return texto;
+      if (mae && mae.ancestraisInformados === false) return "não informado";
+      return "";
+    }
+
     var notas = [];
-    if (!touro && emBranco(g.mae)) notas.push("Pai, mãe e avós ainda não estão no caderno.");
-    else notas.push("O lado materno permanece em branco.");
+    if (!touro && !mae) notas.push("Pai, mãe e avós ainda não estão no caderno.");
+    else if (mae && mae.ancestraisInformados === false) notas.push("Os ancestrais da mãe não foram informados.");
+    else if (!mae) notas.push("O lado materno permanece em branco.");
     if (temTouro) notas.push("O touro da inseminação é pai da cria em gestação e não entra nesta árvore.");
 
     var foto = "";
@@ -280,13 +303,13 @@
       (touro ? '<p class="rotulo geracao">Avós</p>' : "") +
       '<div class="avos">' +
       no("Avô paterno", textoAncestral(touro && touro.pai)) +
-      no("Avó paterna", textoAncestral(touro && touro.mae)) +
-      no("Avô materno", g.avoMaterno || "") +
-      no("Avó materna", g.avoMaterna || "") +
+      no("Avó paterna", textoAncestral(touro && touro.mae), "", touro && touro.mae && touro.mae.foto) +
+      no("Avô materno", ladoMaterno("avoMaterno")) +
+      no("Avó materna", ladoMaterno("avoMaterna")) +
       "</div>" +
       '<div class="pais">' +
       no("Pai", touro ? touro.nome : "") +
-      no("Mãe", g.mae || "") +
+      no("Mãe", mae ? nomeRegistro(mae) : "", "", mae && mae.foto) +
       "</div>" +
       no("Este animal", animal.nome, "individuo") +
       mais +

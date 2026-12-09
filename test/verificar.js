@@ -80,10 +80,43 @@ const touroPorAnimal = {
   honesta: "scotch",
   solucao: "scotch",
 };
+const maes = {
+  discreta: ["Beleza", "img/animais/beleza.jpg"],
+  solucao: ["Vitrine", "img/animais/vitrine.jpg"],
+  receita: ["Vitrine", "img/animais/vitrine.jpg"],
+  evidencia: ["Resenha", "img/animais/resenha.jpg"],
+};
+const fotosProprias = {
+  discreta: "img/animais/discreta.jpg",
+  honesta: "img/animais/honesta.jpg",
+  legitima: "img/animais/legitima.jpg",
+};
 for (const animal of dados.animais) {
-  assert(animal.genealogia.mae === "" && animal.genealogia.avoMaterno === "" && animal.genealogia.avoMaterna === "", "mãe em branco " + animal.id);
+  const mae = maes[animal.id];
+  if (mae) {
+    assert(animal.genealogia.mae && animal.genealogia.mae.nome === mae[0], "mãe " + animal.id);
+    assert(animal.genealogia.mae.foto === mae[1], "foto da mãe " + animal.id);
+    assert(animal.genealogia.mae.ancestraisInformados === false, "ancestrais da mãe " + animal.id);
+  } else {
+    assert(animal.genealogia.mae === "", "mãe em branco " + animal.id);
+  }
+  assert(animal.genealogia.avoMaterno === "" && animal.genealogia.avoMaterna === "", "avós maternos sem nome " + animal.id);
   assert(animal.genealogia.touro === (touroPorAnimal[animal.id] || ""), "touro " + animal.id);
-  assert(animal.foto === "", "foto " + animal.id);
+  assert(animal.foto === (fotosProprias[animal.id] || ""), "foto " + animal.id);
+}
+assert(dados.touros.lipe.mae.foto === "img/animais/fecula-fiv-mutum.jpg", "foto da Fécula no registro existente");
+assert(!jsonBruto.includes("fabrica") && !jsonBruto.includes("Fábrica") && !jsonBruto.includes("Discreto FIV"), "Fábrica e Discreto fora das árvores");
+for (const arquivo of [
+  "img/animais/honesta.jpg",
+  "img/animais/discreta.jpg",
+  "img/animais/legitima.jpg",
+  "img/animais/beleza.jpg",
+  "img/animais/vitrine.jpg",
+  "img/animais/resenha.jpg",
+  "img/animais/fecula-fiv-mutum.jpg",
+  "img/animais/fabrica-fiv-de-brasilia.jpg",
+]) {
+  assert(fs.existsSync(path.join(raiz, arquivo)), "arquivo " + arquivo);
 }
 assert(dados.touros.lipe.nome === "Lipe FIV F. Mutum", "nome Lipe");
 assert(dados.touros.lipe.pai.nome === "Fardo FIV F. Mutum", "pai do Lipe");

@@ -2,7 +2,7 @@
 
 Caderno do rebanho de João Victor Martins e Alexandre de Souza Martins em Jacareí, SP. O site é uma página estática, em português, para mostrar vacas, novilhas e os outros animais a clientes e visitas. Não precisa de servidor: os arquivos abrem no GitHub Pages ou em qualquer hospedagem de arquivos.
 
-Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito — o lado materno da genealogia.
+Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito. A mãe só aparece quando o nome foi informado; os ancestrais dessas mães continuam como “não informado”.
 
 ## Ver no computador
 
@@ -55,8 +55,8 @@ Cada animal do rebanho é um objeto na lista `animais`. Campos:
 | `observacoes` | Texto original do cadastro. |
 | `historico` | Partos, cios e inseminações, um por um. |
 | `leite` | Pesagens de leite, ou `null`. |
-| `genealogia` | `touro` aponta para um item de `touros`. Mãe e avós maternos ficam `""`. |
-| `foto` | Caminho relativo, por exemplo `fotos/discreta.jpg`, ou `""`. |
+| `genealogia` | `touro` aponta para um item de `touros`. `mae` fica `""`, ou um objeto `{ "nome", "foto", "ancestraisInformados": false }` quando só o nome e a foto da mãe são conhecidos. Avós maternos ficam `""`. |
+| `foto` | Caminho relativo, por exemplo `img/animais/discreta.jpg`, ou `""`. |
 
 Modelo para um animal novo:
 
@@ -122,7 +122,9 @@ O tempo de lactação não usa meses. O navegador calcula **D.L** = hoje − dat
 
 ### Fotos
 
-Crie a pasta `fotos`, coloque o arquivo e preencha `foto` com o caminho relativo, por exemplo `fotos/discreta.jpg`. Vazio mostra o espaço “Sem foto”.
+As fotos dos animais ficam em `img/animais/`. Preencha `foto` com o caminho relativo, por exemplo `img/animais/discreta.jpg`. Vazio mostra o espaço “Sem foto”.
+
+O arquivo `img/animais/fabrica-fiv-de-brasilia.jpg` é a Fábrica FIV de Brasília, mãe do touro Discreto FIV Cabo Verde. Esse touro ainda não entra em nenhuma árvore: falta saber de qual animal ele é pai. A foto da Fécula TE F. Mutum fica no registro que já existia, em `touros.lipe.mae`, e não num animal novo.
 
 ### O que este site não mostra
 
