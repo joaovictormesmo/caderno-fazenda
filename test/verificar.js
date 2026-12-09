@@ -205,11 +205,11 @@ assert(calc.statusReprodutivo(porId.honesta, hoje) === "", "honesta sem status")
 assert(calc.statusReprodutivo(porId.boi, hoje) === "", "boi sem status");
 
 const leites = {
-  discreta: [18, 18, 17, 16, 15, 14, 12, 11],
-  camponesa: [22, 20, 18, 16, 15, 14],
-  legitima: [18, 14, 15],
-  evidencia: [12, 8, 6],
-  receita: [12, 8, 6, 3],
+  discreta: [18, 18, 17, 16, 15, 14, 12, 11, 10],
+  camponesa: [22, 20, 18, 16, 15, 14, 12],
+  legitima: [18, 14, 15, 14],
+  evidencia: [12, 8, 6, 5],
+  receita: [12, 8, 6, 3, 3],
 };
 for (const [id, serie] of Object.entries(leites)) {
   const pesagens = porId[id].leite.pesagens;
@@ -221,11 +221,11 @@ for (const [id, serie] of Object.entries(leites)) {
 }
 const diaDl = new Date(2026, 11, 7);
 const dlEsperado = {
-  discreta: [262, 3963],
-  camponesa: [192, 3360],
-  receita: [131, 950],
-  legitima: [125, 1958],
-  evidencia: [108, 936],
+  discreta: [262, 3814],
+  camponesa: [192, 3209],
+  receita: [131, 838],
+  legitima: [125, 1906],
+  evidencia: [108, 837],
 };
 let totalAcum = 0;
 for (const [id, [dias, kg]] of Object.entries(dlEsperado)) {
@@ -312,6 +312,46 @@ assert(css.includes("prefers-reduced-motion: reduce"), "reduced motion");
 assert(css.includes("@media (hover: hover)"), "hover só com ponteiro");
 assert(app.includes("IntersectionObserver"), "revelar com observer");
 assert(!css.includes("transition: box-shadow") && !css.includes("transition: border-color"), "sem transitar sombra ou borda");
+assert(app.includes("mesclarLancamentos") && app.includes("14hqpoQ9RzOnXZsyOqts3vtstP7asGeHsGT99L6MEMGE"), "planilha de lançamentos");
+assert(!app.includes("Quem lançou"), "coluna de autor fora do site");
+
+const csvLancamentos = [
+  "Data,Animal,Tipo de lançamento,Valor (kg),Touro / produto / dose,Observação,Quem lançou",
+  '09/12/2026,Discreta,Leite (kg),"10,00",,,LANCADOR_X',
+  '09/12/2026,Camponesa,Leite (kg),"12,00",,,LANCADOR_X',
+  '09/12/2026,Receita,Leite (kg),"3,00",,,LANCADOR_X',
+  '09/12/2026,Legítima,Leite (kg),"14,00",,,LANCADOR_X',
+  '09/12/2026,Evidência,Leite (kg),"5,00",,,LANCADOR_X',
+  '09/12/2026,Fantasma,Leite (kg),"99,00",,,LANCADOR_X',
+  '01/12/2026,Honesta,Peso (kg),"230,50",,,LANCADOR_X',
+  '10/12/2026,Solução,Peso (kg),"470,00",,,LANCADOR_X',
+  "02/12/2026,Honesta,IA,,Touro Novo,sex,LANCADOR_X",
+  "03/12/2026,Honesta,Parto,,,,LANCADOR_X",
+  "03/12/2026,Honesta,Parto,,,,LANCADOR_X",
+].join("\n");
+const contagem = (base, id) => base.animais.find((a) => a.id === id).leite.pesagens.length;
+const mesclado = calc.mesclarLancamentos(dados, csvLancamentos);
+assert(contagem(mesclado, "discreta") === contagem(dados, "discreta"), "leite da planilha não duplica o JSON");
+assert(mesclado.animais.length === dados.animais.length, "animal desconhecido ignorado");
+assert(!JSON.stringify(mesclado).includes("LANCADOR_X"), "autor do lançamento descartado");
+const honestaPlanilha = mesclado.animais.find((a) => a.id === "honesta");
+assert(honestaPlanilha.pesoKg === 222 && honestaPlanilha.dataPesagem === "2026-12-03", "peso antigo não substitui o mais novo");
+assert(honestaPlanilha.historico.filter((e) => e.tipo === "ia" && e.touro === "Touro Novo" && e.data === "2026-12-02").length === 1, "IA da planilha");
+assert(honestaPlanilha.historico.filter((e) => e.tipo === "parto" && e.data === "2026-12-03").length === 1, "parto da planilha sem duplicar");
+const solucaoPlanilha = mesclado.animais.find((a) => a.id === "solucao");
+assert(solucaoPlanilha.pesoKg === 470 && solucaoPlanilha.dataPesagem === "2026-12-10", "peso mais novo da planilha");
+const semFallback = JSON.parse(JSON.stringify(dados));
+for (const id of ["discreta", "camponesa", "receita", "legitima", "evidencia"]) {
+  const animal = semFallback.animais.find((a) => a.id === id);
+  animal.leite.pesagens = animal.leite.pesagens.filter((p) => p.data !== "2026-12-09");
+}
+const incluido = calc.mesclarLancamentos(semFallback, csvLancamentos);
+for (const [id, kg] of [["discreta", 10], ["camponesa", 12], ["receita", 3], ["legitima", 14], ["evidencia", 5]]) {
+  const pesos = incluido.animais.find((a) => a.id === id).leite.pesagens;
+  const ultima = pesos[pesos.length - 1];
+  assert(ultima.kgDia === kg && ultima.data === "2026-12-09", "última da planilha " + id);
+}
+assert(calc.mesclarLancamentos(incluido, csvLancamentos).animais.find((a) => a.id === "discreta").leite.pesagens.length === incluido.animais.find((a) => a.id === "discreta").leite.pesagens.length, "segunda leitura não duplica");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
 process.exit(falhas ? 1 : 0);
