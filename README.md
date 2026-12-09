@@ -1,6 +1,6 @@
 # Rebanho Santa Terezinha
 
-Caderno do rebanho de João Victor Martins e Alexandre de Souza Martins em Jacareí, SP. O site é uma página estática, em português, para mostrar vacas, novilhas e os outros animais a clientes e visitas. Não precisa de servidor: os arquivos abrem no GitHub Pages ou em qualquer hospedagem de arquivos.
+Caderno do rebanho de Alexandre de Souza Martins em Jacareí, SP. O site é uma página estática, em português, para mostrar vacas, novilhas e os outros animais a clientes e visitas. Não precisa de servidor: os arquivos abrem no GitHub Pages ou em qualquer hospedagem de arquivos.
 
 Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito. A mãe só aparece quando o nome foi informado; os ancestrais dessas mães continuam como “não informado”.
 
@@ -25,7 +25,6 @@ O nome da fazenda e o contato também ficam nesse arquivo:
   "nome": "Rebanho Santa Terezinha",
   "local": "Jacareí, SP",
   "responsaveis": [
-    "João Victor Martins",
     "Alexandre de Souza Martins"
   ],
   "contato": ""
@@ -138,14 +137,14 @@ A aba de gestão financeira da planilha não entra aqui. Não coloque senha, dad
 
 ## Publicar no GitHub Pages
 
-Os caminhos de CSS, JavaScript e dados são relativos, então o site funciona em `https://joaovictormesmo.github.io/caderno-fazenda/`.
+Os caminhos de CSS, JavaScript e dados são relativos, então o site funciona no GitHub Pages, no endereço do repositório com `/caderno-fazenda/`.
 
 1. Envie a pasta para o branch `main`.
 2. No GitHub, abra **Settings → Pages**.
 3. Em **Build and deployment**, escolha **Deploy from a branch**.
 4. Branch `main`, pasta **/ (root)**, e salve.
 
-O endereço fica `https://joaovictormesmo.github.io/caderno-fazenda/`. A primeira publicação pode levar um ou dois minutos. Repositório privado às vezes não publica no plano gratuito; o repositório precisa estar público, ou em um plano que libere Pages em repositório privado.
+O endereço é o do GitHub Pages desse repositório. A primeira publicação pode levar um ou dois minutos. Repositório privado às vezes não publica no plano gratuito; o repositório precisa estar público, ou em um plano que libere Pages em repositório privado.
 
 Não é preciso alterar a visibilidade por este arquivo. Quem administra o repositório faz isso em **Settings → General → Danger zone**, se ainda não estiver público.
 
