@@ -1517,10 +1517,28 @@
     window.setInterval(atualizarRelogio, 1000);
   }
 
+  var URL_LANCAMENTOS = "https://docs.google.com/spreadsheets/d/14hqpoQ9RzOnXZsyOqts3vtstP7asGeHsGT99L6MEMGE/gviz/tq?tqx=out:csv&sheet=Lan%C3%A7amentos";
+
   fetch("data/animais.json", { cache: "no-store" })
     .then(function (resposta) {
       if (!resposta.ok) throw new Error("falha ao ler o caderno");
       return resposta.json();
+    })
+    .then(function (dados) {
+      return fetch(URL_LANCAMENTOS, { cache: "no-store", mode: "cors" })
+        .then(function (resposta) {
+          if (!resposta.ok) return dados;
+          return resposta.text().then(function (csv) {
+            try {
+              return C.mesclarLancamentos(dados, csv);
+            } catch (erro) {
+              return dados;
+            }
+          });
+        })
+        .catch(function () {
+          return dados;
+        });
     })
     .then(iniciar)
     .catch(function () {

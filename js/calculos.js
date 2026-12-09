@@ -283,6 +283,218 @@
     return { kg: total, n: n };
   }
 
+  function semAcento(texto) {
+    return String(texto || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  function parseCsv(texto) {
+    var linhas = [];
+    var campo = "";
+    var linha = [];
+    var aspas = false;
+    var i = 0;
+    var fonte = String(texto || "").replace(/^\uFEFF/, "");
+    function fechaLinha() {
+      linha.push(campo);
+      campo = "";
+      if (linha.some(function (item) { return item !== ""; })) linhas.push(linha);
+      linha = [];
+    }
+    while (i < fonte.length) {
+      var c = fonte.charAt(i);
+      if (aspas) {
+        if (c === '"') {
+          if (fonte.charAt(i + 1) === '"') {
+            campo += '"';
+            i += 2;
+            continue;
+          }
+          aspas = false;
+          i += 1;
+          continue;
+        }
+        campo += c;
+        i += 1;
+        continue;
+      }
+      if (c === '"') {
+        aspas = true;
+        i += 1;
+        continue;
+      }
+      if (c === ",") {
+        linha.push(campo);
+        campo = "";
+        i += 1;
+        continue;
+      }
+      if (c === "\n" || c === "\r") {
+        if (c === "\r" && fonte.charAt(i + 1) === "\n") i += 1;
+        fechaLinha();
+        i += 1;
+        continue;
+      }
+      campo += c;
+      i += 1;
+    }
+    if (campo !== "" || linha.length) fechaLinha();
+    return linhas;
+  }
+
+  function indiceCabecalho(cabecalho, trechos) {
+    for (var i = 0; i < cabecalho.length; i += 1) {
+      var nome = semAcento(cabecalho[i]);
+      if (nome.indexOf("quem lancou") !== -1) continue;
+      for (var j = 0; j < trechos.length; j += 1) {
+        if (nome.indexOf(trechos[j]) !== -1) return i;
+      }
+    }
+    return -1;
+  }
+
+  function celula(linha, indice) {
+    if (indice < 0 || indice >= linha.length) return "";
+    return String(linha[indice] || "").trim();
+  }
+
+  function parseNumeroPt(texto) {
+    var limpo = String(texto || "").trim().replace(/\s/g, "");
+    if (!limpo) return null;
+    limpo = limpo.replace(/\./g, "").replace(",", ".");
+    var numero = Number(limpo);
+    return Number.isFinite(numero) ? numero : null;
+  }
+
+  function dataIso(texto) {
+    var valor = String(texto || "").trim();
+    var br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(valor);
+    if (br) return br[3] + "-" + br[2] + "-" + br[1];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return valor;
+    return "";
+  }
+
+  function analisarLancamentos(csv) {
+    var tabela = parseCsv(csv);
+    if (!tabela.length) return [];
+    var cabecalho = tabela[0];
+    var colData = indiceCabecalho(cabecalho, ["data"]);
+    var colAnimal = indiceCabecalho(cabecalho, ["animal"]);
+    var colTipo = indiceCabecalho(cabecalho, ["tipo"]);
+    var colValor = indiceCabecalho(cabecalho, ["valor"]);
+    var colTouro = indiceCabecalho(cabecalho, ["touro"]);
+    var colObs = indiceCabecalho(cabecalho, ["observ"]);
+    var saida = [];
+    for (var i = 1; i < tabela.length; i += 1) {
+      var linha = tabela[i];
+      saida.push({
+        data: dataIso(celula(linha, colData)),
+        animal: celula(linha, colAnimal),
+        tipo: celula(linha, colTipo),
+        valor: celula(linha, colValor),
+        touro: celula(linha, colTouro),
+        obs: celula(linha, colObs),
+      });
+    }
+    return saida;
+  }
+
+  function acharAnimal(animais, nome) {
+    var alvo = semAcento(nome);
+    if (!alvo) return null;
+    for (var i = 0; i < animais.length; i += 1) {
+      if (semAcento(animais[i].nome) === alvo) return animais[i];
+    }
+    return null;
+  }
+
+  function tipoLancamento(tipo) {
+    var nome = semAcento(tipo);
+    if (nome.indexOf("leite") !== -1) return "leite";
+    if (nome.indexOf("peso") !== -1) return "peso";
+    if (nome.indexOf("parto") !== -1) return "parto";
+    if (/(^|[^a-z])ia([^a-z]|$)/.test(nome) || nome.indexOf("cobertura") !== -1 || nome.indexOf("insemin") !== -1 || nome.indexOf("servico") !== -1) {
+      return "ia";
+    }
+    return "";
+  }
+
+  function acrescentarLeite(animal, linha) {
+    var kg = parseNumeroPt(linha.valor);
+    if (kg == null || !linha.data) return;
+    if (!animal.leite) animal.leite = { dataParto: null, pesagens: [] };
+    if (!animal.leite.pesagens) animal.leite.pesagens = [];
+    var pesagens = animal.leite.pesagens;
+    var repetida = pesagens.some(function (item) {
+      return item.data === linha.data && Number(item.kgDia) === kg;
+    });
+    if (repetida) return;
+    var maximo = 0;
+    pesagens.forEach(function (item) {
+      if (Number(item.mes) > maximo) maximo = Number(item.mes);
+    });
+    pesagens.push({ mes: maximo + 1, kgDia: kg, data: linha.data });
+  }
+
+  function acrescentarPeso(animal, linha) {
+    var kg = parseNumeroPt(linha.valor);
+    if (kg == null || !linha.data) return;
+    if (animal.dataPesagem === linha.data && Number(animal.pesoKg) === kg) return;
+    if (!animal.dataPesagem || linha.data >= animal.dataPesagem) {
+      animal.pesoKg = kg;
+      animal.dataPesagem = linha.data;
+    }
+  }
+
+  function historicoDe(animal) {
+    if (!animal.historico) animal.historico = [];
+    return animal.historico;
+  }
+
+  function acrescentarParto(animal, linha) {
+    if (!linha.data) return;
+    var historico = historicoDe(animal);
+    var repetido = historico.some(function (evento) {
+      return evento.tipo === "parto" && evento.data === linha.data;
+    });
+    if (repetido) return;
+    var evento = { tipo: "parto", data: linha.data, rotulo: "Parto" };
+    if (linha.obs) evento.anotacao = linha.obs;
+    historico.push(evento);
+    if (animal.leite && !animal.leite.dataParto) animal.leite.dataParto = linha.data;
+  }
+
+  function acrescentarIa(animal, linha) {
+    if (!linha.data) return;
+    var touro = linha.touro || "";
+    var historico = historicoDe(animal);
+    var repetido = historico.some(function (evento) {
+      return (evento.tipo === "ia" || evento.tipo === "servico") && evento.data === linha.data && (evento.touro || "") === touro;
+    });
+    if (repetido) return;
+    var evento = { tipo: "ia", data: linha.data, touro: touro, rotulo: "IA" };
+    if (linha.obs) evento.anotacao = linha.obs;
+    historico.push(evento);
+  }
+
+  function mesclarLancamentos(caderno, csv) {
+    var copia = JSON.parse(JSON.stringify(caderno || {}));
+    var animais = copia.animais || [];
+    analisarLancamentos(csv).forEach(function (linha) {
+      var animal = acharAnimal(animais, linha.animal);
+      if (!animal) return;
+      var tipo = tipoLancamento(linha.tipo);
+      if (tipo === "leite") acrescentarLeite(animal, linha);
+      else if (tipo === "peso") acrescentarPeso(animal, linha);
+      else if (tipo === "parto") acrescentarParto(animal, linha);
+      else if (tipo === "ia") acrescentarIa(animal, linha);
+    });
+    return copia;
+  }
+
   function textoDias(dias) {
     if (dias === 0) {
       return { numero: "Hoje", legenda: "parto previsto para hoje" };
@@ -322,5 +534,7 @@
     diffDays: diffDays,
     textoDias: textoDias,
     parseISODate: parseISODate,
+    analisarLancamentos: analisarLancamentos,
+    mesclarLancamentos: mesclarLancamentos,
   };
 });
