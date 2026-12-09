@@ -48,6 +48,9 @@
   --ease-entrar: cubic-bezier(0.22, 1, 0.36, 1);
   --revelar-deslocamento: 20px;
   --revelar-passo: 40ms;
+  --barra-topo: 0.7rem;
+  --barra-altura: calc(44px + 0.7rem);
+  --abaixo-barra: calc(var(--barra-topo) + var(--barra-altura) + 0.55rem);
 }
 
 *,
@@ -252,9 +255,15 @@ button {
   background: #f3f1ed;
   border-radius: 999px;
   padding: 0.35rem;
-  margin-top: 0.4rem;
+  margin-top: 0;
   width: fit-content;
-  max-width: 100%;
+  max-width: calc(100vw - 1.4rem);
+  position: fixed;
+  left: 50%;
+  top: var(--barra-topo);
+  transform: translateX(-50%);
+  z-index: 8;
+  box-shadow: 0 8px 24px rgba(70, 60, 45, 0.12);
 }
 
 .nav-icone::-webkit-scrollbar {
@@ -1149,9 +1158,100 @@ button {
   text-align: left;
 }
 
-@media (min-width: 720px) {
+@media (max-width: 719px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
   .palco {
-    padding: 1.25rem;
+    height: 100dvh;
+    overflow: hidden;
+    padding-top: var(--abaixo-barra);
+    padding-bottom: 0.8rem;
+  }
+
+  .moldura {
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .coluna {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    margin: -0.35rem -0.15rem 0.2rem;
+    padding: 0.15rem 0.15rem 0.45rem;
+    background: rgba(251, 250, 248, 0.96);
+  }
+
+  .saudacao,
+  .nome-fazenda,
+  .local-fazenda,
+  .papel-donos,
+  .donos,
+  .contato-fino {
+    display: none;
+  }
+
+  .relogio {
+    font-size: 1.7rem;
+  }
+
+  .data-hoje {
+    margin-top: 0.05rem;
+  }
+
+  .secao {
+    margin: 0.35rem 0 0;
+    font-size: 1.45rem;
+  }
+
+  .conteudo {
+    padding-bottom: 0.4rem;
+  }
+}
+
+@media (min-width: 720px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .palco {
+    height: 100dvh;
+    overflow: hidden;
+    padding: var(--abaixo-barra) 1.25rem 1rem;
+  }
+
+  .moldura {
+    --coluna-largura: 220px;
+    display: grid;
+    grid-template-columns: var(--coluna-largura) minmax(0, 1fr);
+    column-gap: 1.2rem;
+    align-items: start;
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+    padding-top: 1.15rem;
+    padding-bottom: 1.6rem;
+  }
+
+  .coluna {
+    position: fixed;
+    top: var(--abaixo-barra);
+    left: calc(1.25rem + 1.15rem);
+    width: var(--coluna-largura);
+    max-height: calc(100vh - var(--abaixo-barra) - 1rem);
+    overflow: auto;
+    z-index: 4;
+  }
+
+  .conteudo {
+    grid-column: 2;
   }
 
   .metricas,
@@ -1184,25 +1284,20 @@ button {
 
 @media (min-width: 1080px) {
   .palco {
-    padding: 1.4rem 1.6rem;
+    padding: var(--abaixo-barra) 1.6rem 1.1rem;
   }
 
   .moldura {
+    --coluna-largura: 250px;
     display: grid;
-    grid-template-columns: 250px 72px minmax(0, 1fr);
-    gap: 1.2rem 0.8rem;
+    grid-template-columns: var(--coluna-largura) minmax(0, 1fr);
+    gap: 1.2rem;
     align-items: start;
-    padding: 1.7rem 1.5rem 1.8rem 1.6rem;
-    min-height: calc(100vh - 2.8rem);
+    padding: 1.2rem 1.5rem 1.8rem 1.6rem;
   }
 
-  .nav-icone {
-    flex-direction: column;
-    width: 60px;
-    margin-top: 4.6rem;
-    align-self: start;
-    position: sticky;
-    top: 1.2rem;
+  .coluna {
+    left: calc(1.6rem + 1.6rem);
   }
 
   .metricas {
@@ -1390,8 +1485,17 @@ button {
 }
 
 @media print {
+  html,
   body {
+    height: auto;
+    overflow: visible;
     background: white;
+  }
+
+  .palco,
+  .moldura {
+    height: auto;
+    overflow: visible;
   }
 
   .moldura,
@@ -1399,5 +1503,17 @@ button {
   .metrica,
   .painel {
     box-shadow: none;
+  }
+
+  .coluna,
+  .nav-icone {
+    position: static;
+    transform: none;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .conteudo {
+    padding-bottom: 0;
   }
 }
