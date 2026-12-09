@@ -426,11 +426,21 @@
     };
   }
 
+  function htmlEmAberto() {
+    return '<strong class="em-aberto">em aberto</strong>';
+  }
+
   function htmlIndicadoresCard(animal, hoje) {
     var ind = C.indicadoresRepro(animal, hoje);
     if (!ind) return "";
     if (ind.tipo === "sem-parto") {
-      return '<p class="repro-card" data-testid="indicadores">Sem parto</p>';
+      return (
+        '<div class="repro-card" data-testid="indicadores">' +
+        "<p><span>Dias pós-parto</span> " + htmlEmAberto() + "</p>" +
+        "<p><span>Janela ideal</span> " + htmlEmAberto() + "</p>" +
+        "<p><span>IEP</span> " + htmlEmAberto() + "</p>" +
+        "</div>"
+      );
     }
     var janela = textoJanela(ind);
     var iep = textoIep(ind.iep);
@@ -452,11 +462,11 @@
       return (
         '<section class="painel" data-testid="indicadores-ficha"><h3>Indicadores</h3>' +
         '<dl class="dados">' +
-        campoDado("Dias pós-parto", "sem parto", true) +
-        campoDado("Janela ideal", "sem parto", true) +
-        campoDado("IEP", "sem parto", true) +
+        "<div><dt>Dias pós-parto</dt><dd>" + htmlEmAberto() + "</dd></div>" +
+        "<div><dt>Janela ideal</dt><dd>" + htmlEmAberto() + "</dd></div>" +
+        "<div><dt>IEP</dt><dd>" + htmlEmAberto() + "</dd></div>" +
         "</dl>" +
-        '<p class="nota">Sem parto no caderno, estes indicadores não se aplicam.</p></section>'
+        '<p class="nota">' + esc(NOTA_INDICADORES) + "</p></section>"
       );
     }
     var janela = textoJanela(ind);

@@ -120,7 +120,7 @@ O pico e a média são calculados só com as pesagens lançadas. Sem pesagem, us
 
 O tempo de lactação não usa meses. O navegador calcula **D.L** = hoje − data do último parto (`leite.dataParto`, ou o parto do histórico se essa data não existir). Vaca do grupo `vacas` sem essa data mostra “informar data do parto”. Categoria com “seca” não mostra D.L. A produção acumulada é uma estimativa: média das pesagens em kg/dia × D.L, arredondada. Novilha, bezerro e boi ficam de fora.
 
-Os indicadores de parto também usam a data de hoje. **Dias pós-parto** = hoje − último parto, e continua depois da secagem. A **janela ideal** vai do 45º ao 81º dia (gestação de 284 dias: concepção até o dia 81 fecha 365 dias). Vaca prenhe mostra se a IA caiu dentro ou fora dessa meta. O **IEP** real só aparece com duas datas de parto no caderno. Sem a segunda, o site mostra o IEP previsto (previsão de parto − último parto) ou “— (sem prenhez)”. Novilha sem parto fica como “sem parto”.
+Os indicadores de parto também usam a data de hoje. **Dias pós-parto** = hoje − último parto, e continua depois da secagem. A **janela ideal** vai do 45º ao 81º dia (gestação de 284 dias: concepção até o dia 81 fecha 365 dias). Vaca prenhe mostra se a IA caiu dentro ou fora dessa meta. O **IEP** real só aparece com duas datas de parto no caderno. Sem a segunda, o site mostra o IEP previsto (previsão de parto − último parto) ou “— (sem prenhez)”. Sem data de parto, os três campos ficam em aberto.
 
 ### Fotos
 

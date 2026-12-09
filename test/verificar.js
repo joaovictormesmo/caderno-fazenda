@@ -292,7 +292,8 @@ const iepReal = calc.indicadoresRepro(doisPartos, diaInd).iep;
 assert(iepReal.tipo === "real" && iepReal.dias === 374 && iepReal.diferenca === 9, "IEP real " + iepReal.dias);
 const secaInd = { grupo: "vacas", categoria: "Vaca seca", gestacaoAtual: false, dataIA: null, leite: { dataParto: "2026-01-01" }, historico: [{ tipo: "parto", data: "2026-01-01" }] };
 assert(calc.diasEmLactacao(secaInd, diaInd).tipo === "seca" && calc.indicadoresRepro(secaInd, diaInd).diasPosParto === 342, "seca continua dias pós-parto");
-assert(app.includes("Dias pós-parto = hoje") && app.includes("— (sem prenhez)") && app.includes("Sem parto"), "textos dos indicadores");
+assert(app.includes("Dias pós-parto = hoje") && app.includes("— (sem prenhez)") && app.includes("em aberto"), "textos dos indicadores");
+assert(!app.includes("Sem parto") && !app.includes("não se aplic"), "sem a frase de não se aplica");
 assert(porId.solucao.leite === null && porId.honesta.leite === null, "novilha sem leite");
 assert(porId.boi.leite === null && porId.bezerro.leite === null, "jovens sem leite");
 

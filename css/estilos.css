@@ -598,6 +598,11 @@ button {
   color: #9a6a32;
 }
 
+.em-aberto {
+  color: #c4beb6;
+  font-weight: 400;
+}
+
 .repro-card .miudo {
   font-size: 0.78rem;
 }
