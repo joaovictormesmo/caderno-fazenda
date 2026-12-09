@@ -10,9 +10,6 @@
     { id: "novilhas", nome: "Novilhas" },
     { id: "bezerros", nome: "Bezerros" },
     { id: "bois", nome: "Bois" },
-    { id: "galinhas", nome: "Galinhas" },
-    { id: "frangos", nome: "Frangos de peso (à venda)" },
-    { id: "angola", nome: "Angola" },
   ];
 
   var NAV = [{ id: "visao", nome: "Visão geral" }].concat(ABAS);
@@ -23,9 +20,6 @@
     novilhas: "Voltar às novilhas",
     bezerros: "Voltar aos bezerros",
     bois: "Voltar aos bois",
-    galinhas: "Voltar às galinhas",
-    angola: "Voltar às angolas",
-    frangos: "Voltar aos frangos de peso",
   };
 
   function esc(valor) {
@@ -71,10 +65,6 @@
     if (!bruto || bruto === "visao") return { tipo: "lista", grupo: "visao" };
     if (bruto.indexOf("animal/") === 0) {
       return { tipo: "animal", id: bruto.slice("animal/".length) };
-    }
-    if (bruto.indexOf("ave/") === 0) {
-      var partes = bruto.split("/");
-      return { tipo: "ave", grupo: partes[1] || "", id: partes.slice(2).join("/") };
     }
     var conhecida = ABAS.some(function (aba) { return aba.id === bruto; });
     return { tipo: "lista", grupo: conhecida ? bruto : "vacas" };
@@ -169,20 +159,6 @@
     );
   }
 
-  function htmlCartaoAve(ave, grupo) {
-    var nome = emBranco(ave.nome) ? "Sem nome" : ave.nome;
-    var meta = [];
-    if (!emBranco(ave.raca)) meta.push(esc(ave.raca));
-    if (!emBranco(ave.quantidade)) meta.push(esc(ave.quantidade) + " aves");
-    return (
-      '<a class="cartao" href="#ave/' + encodeURIComponent(grupo) + "/" + encodeURIComponent(ave.id) + '">' +
-      htmlFoto(ave, "") +
-      '<div class="cartao-corpo"><h2>' + esc(nome) + "</h2>" +
-      (meta.length ? '<p class="peso">' + meta.join(" · ") + "</p>" : '<p class="peso">Ficha em branco</p>') +
-      "</div></a>"
-    );
-  }
-
   function painelVazio(titulo, texto) {
     return (
       '<section class="vazio">' +
@@ -192,37 +168,6 @@
       "<h2>" + esc(titulo) + "</h2>" +
       "<p>" + esc(texto) + "</p>" +
       "</section>"
-    );
-  }
-
-  function htmlFrangos(frangos) {
-    var f = frangos || {};
-    function campo(rotulo, valor) {
-      var miolo = emBranco(valor) ? traco() : esc(valor);
-      return "<div><dt>" + esc(rotulo) + "</dt><dd>" + miolo + "</dd></div>";
-    }
-    var peso = emBranco(f.pesoMedioKg)
-      ? null
-      : (typeof f.pesoMedioKg === "number" ? numeroPt(f.pesoMedioKg) + " kg" : String(f.pesoMedioKg));
-    var preco = null;
-    if (!emBranco(f.preco)) {
-      preco = typeof f.preco === "number"
-        ? f.preco.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
-        : String(f.preco);
-    }
-    var quantidade = emBranco(f.quantidade) ? null : String(f.quantidade);
-    var idade = emBranco(f.idade) ? null : String(f.idade);
-    return (
-      '<article class="ficha-venda" data-testid="frangos">' +
-      '<p class="selo">À venda</p>' +
-      "<h2>Frangos de peso</h2>" +
-      "<p>Lote à venda. Quantidade, peso médio, idade e preço ficam nesta ficha — ainda em branco.</p>" +
-      '<dl class="grade-ficha">' +
-      campo("Quantidade", quantidade) +
-      campo("Peso médio", peso) +
-      campo("Idade", idade) +
-      campo("Preço", preco) +
-      "</dl></article>"
     );
   }
 
@@ -688,34 +633,7 @@
     );
   }
 
-  function htmlDetalheAve(ave, grupo) {
-    var nome = emBranco(ave.nome) ? "Sem nome" : ave.nome;
-    return (
-      '<article class="ficha" data-testid="detalhe-ave">' +
-      '<a class="voltar" href="#' + esc(grupo) + '">' + esc(VOLTAR[grupo] || "Voltar") + "</a>" +
-      '<header class="cabeca-ficha">' + htmlFoto(ave, "foto-grande") +
-      "<div><h2>" + esc(nome) + "</h2></div></header>" +
-      '<section class="painel"><h3>Cadastro</h3><dl class="dados">' +
-      campoDado("Raça", ave.raca || "", true) +
-      campoDado("Quantidade", emBranco(ave.quantidade) ? "" : String(ave.quantidade), true) +
-      campoDado("Observações", ave.observacoes || "", true) +
-      "</dl></section></article>"
-    );
-  }
-
   function htmlLista(grupo) {
-    if (grupo === "frangos") return htmlFrangos(caderno.frangosDePeso);
-    if (grupo === "galinhas" || grupo === "angola") {
-      var lista = grupo === "galinhas" ? (caderno.galinhas || []) : (caderno.angolas || []);
-      if (!lista.length) {
-        return grupo === "galinhas"
-          ? painelVazio("Nenhuma galinha lançada", "Esta seção está reservada. Quando o plantel entrar no caderno, os cartões aparecem aqui.")
-          : painelVazio("Nenhuma angola lançada", "Esta seção está reservada para as aves. Quando houver angola no caderno, os cartões aparecem aqui.");
-      }
-      return '<div class="grade">' + lista.map(function (ave) {
-        return htmlCartaoAve(ave, grupo);
-      }).join("") + "</div>";
-    }
     var animais = animaisDoGrupo(grupo);
     if (!animais.length) {
       var aba = ABAS.filter(function (item) { return item.id === grupo; })[0];
@@ -725,9 +643,6 @@
   }
 
   function contagemAba(id) {
-    if (id === "frangos") return null;
-    if (id === "galinhas") return (caderno.galinhas || []).length;
-    if (id === "angola") return (caderno.angolas || []).length;
     return animaisDoGrupo(id).length;
   }
 
@@ -771,9 +686,6 @@
       novilhas: '<circle cx="12" cy="8" r="2.4"/><path d="M7 19c.7-3.2 2.4-5 5-5s4.3 1.8 5 5"/>',
       bezerros: '<circle cx="12" cy="9" r="2.2"/><path d="M8 18.5c.6-2.6 2-4 4-4s3.4 1.4 4 4"/>',
       bois: '<path d="M5 10.5 7.2 7l1.6 2.2h6.4L16.8 7 19 10.5"/><path d="M7 12h10v4.2a2.4 2.4 0 0 1-2.4 2.4H9.4A2.4 2.4 0 0 1 7 16.2z"/>',
-      galinhas: '<path d="M8 14.5a4 4 0 0 1 8 0"/><path d="M7.5 14.5h9"/><path d="M12 10.5V7.5M10 7.5h4"/><circle cx="15.2" cy="10.2" r="0.7" fill="currentColor" stroke="none"/>',
-      frangos: '<path d="M6 16.5h12"/><path d="M8.5 16.5V10a3.5 3.5 0 0 1 7 0v6.5"/><path d="M10 9.5 8.5 7"/>',
-      angola: '<circle cx="12" cy="12" r="2.3"/><path d="M12 5.5v2.2M12 16.3v2.2M5.5 12h2.2M16.3 12h2.2"/>',
     };
     return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       (tracos[id] || tracos.visao) + "</svg>";
@@ -904,7 +816,7 @@
   }
 
   function tituloSecao(atual) {
-    if (atual.tipo === "animal" || atual.tipo === "ave") return "Ficha";
+    if (atual.tipo === "animal") return "Ficha";
     var item = NAV.filter(function (nav) { return nav.id === atual.grupo; })[0];
     return item ? item.nome : "Visão geral";
   }
@@ -912,7 +824,6 @@
   function navEstaAtiva(id, atual, animal) {
     if (atual.tipo === "lista") return atual.grupo === id;
     if (atual.tipo === "animal" && animal) return animal.grupo === id;
-    if (atual.tipo === "ave") return atual.grupo === id;
     return false;
   }
 
@@ -933,7 +844,6 @@
       var n = vacasPrenhes(new Date()).length;
       return n + (n === 1 ? " vaca prenhe" : " vacas prenhes");
     }
-    if (atual.grupo === "frangos") return "à venda";
     var quantidade = contagemAba(atual.grupo);
     if (quantidade == null) return "";
     return quantidade + (quantidade === 1 ? " lançado" : " lançados");
@@ -950,16 +860,6 @@
         };
       }
       return { animal: animal, html: htmlDetalhe(animal) };
-    }
-    if (atual.tipo === "ave") {
-      var colecao = atual.grupo === "galinhas" ? caderno.galinhas : caderno.angolas;
-      var ave = (colecao || []).filter(function (item) { return item.id === atual.id; })[0];
-      return {
-        animal: null,
-        html: ave
-          ? htmlDetalheAve(ave, atual.grupo)
-          : painelVazio("Ave não encontrada", "Esse identificador não está no caderno."),
-      };
     }
     if (atual.grupo === "visao") {
       var cartoes = (caderno.animais || []).map(htmlCartao).join("");
@@ -1042,7 +942,7 @@
         indice += 1;
       });
     });
-    app.querySelectorAll(".tabela-leite, .conteudo > .vazio, .conteudo > .ficha-venda").forEach(function (el, indice) {
+    app.querySelectorAll(".tabela-leite, .conteudo > .vazio").forEach(function (el, indice) {
       el.classList.add("revelar", "aguardando");
       if (!el.style.getPropertyValue("--revelar-i")) {
         el.style.setProperty("--revelar-i", String(indice));
@@ -1121,8 +1021,6 @@
       if (atual.tipo === "animal") {
         var animal = (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0];
         location.hash = animal ? animal.grupo : "visao";
-      } else if (atual.tipo === "ave") {
-        location.hash = atual.grupo || "galinhas";
       }
     });
     document.addEventListener("click", function (evento) {
