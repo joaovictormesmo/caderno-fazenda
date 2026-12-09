@@ -10,6 +10,9 @@
   var GESTACAO_DIAS = 284;
   var SECAGEM_ANTES_PARTO = 64;
   var RETORNO_IA_DIAS = 21;
+  var JANELA_INICIO = 45;
+  var JANELA_FIM = 81;
+  var META_IEP = JANELA_FIM + GESTACAO_DIAS;
 
   function parseISODate(iso) {
     if (!iso) return null;
@@ -130,6 +133,105 @@
     };
   }
 
+  function datasDeParto(animal) {
+    var visto = {};
+    var lista = [];
+    function incluir(iso) {
+      if (!iso || visto[iso] || !parseISODate(iso)) return;
+      visto[iso] = true;
+      lista.push(iso);
+    }
+    var historico = (animal && animal.historico) || [];
+    for (var i = 0; i < historico.length; i += 1) {
+      if (historico[i].tipo === "parto") incluir(historico[i].data);
+    }
+    if (animal && animal.leite) incluir(animal.leite.dataParto);
+    lista.sort();
+    return lista;
+  }
+
+  function mesesAproximados(dias) {
+    return Math.round((dias * 12 * 10) / META_IEP) / 10;
+  }
+
+  function indicadoresRepro(animal, hoje) {
+    if (!animal || (animal.grupo !== "vacas" && animal.grupo !== "novilhas")) return null;
+    var partos = datasDeParto(animal);
+    if (!partos.length) return { tipo: "sem-parto" };
+
+    var ultimo = partos[partos.length - 1];
+    var parto = parseISODate(ultimo);
+    var referencia = inicioDoDia(hoje || new Date());
+    var diasPosParto = diffDays(parto, referencia);
+    var prenhe = emGestacao(animal);
+    var janela = { estado: "passou" };
+    if (prenhe) {
+      var ia = parseISODate(animal.dataIA);
+      var diaIa = ia ? diffDays(parto, ia) : null;
+      janela = {
+        estado: "prenhe",
+        diaIa: diaIa,
+        meta: diaIa == null ? "" : (diaIa <= JANELA_FIM ? "dentro" : "fora"),
+        diasAlem: diaIa != null && diaIa > JANELA_FIM ? diaIa - JANELA_FIM : 0,
+      };
+    } else if (diasPosParto < JANELA_INICIO) {
+      janela = { estado: "aguardando" };
+    } else if (diasPosParto <= JANELA_FIM) {
+      janela = { estado: "na-janela" };
+    }
+
+    var iep;
+    if (partos.length >= 2) {
+      var anterior = parseISODate(partos[partos.length - 2]);
+      var real = diffDays(anterior, parto);
+      iep = { tipo: "real", dias: real, meses: mesesAproximados(real), meta: META_IEP, diferenca: real - META_IEP };
+    } else if (!prenhe) {
+      iep = { tipo: "sem-prenhez" };
+    } else {
+      var datas = datasReprodutivas(animal, referencia);
+      var previsto = datas ? diffDays(parto, datas.parto) : null;
+      iep = previsto == null
+        ? { tipo: "sem-prenhez" }
+        : { tipo: "previsto", dias: previsto, meses: mesesAproximados(previsto), meta: META_IEP, diferenca: previsto - META_IEP };
+    }
+
+    return {
+      tipo: "vaca",
+      ultimoParto: ultimo,
+      diasPosParto: diasPosParto,
+      janelaInicio: paraISO(addDays(parto, JANELA_INICIO)),
+      janelaFim: paraISO(addDays(parto, JANELA_FIM)),
+      janela: janela,
+      iep: iep,
+    };
+  }
+
+  function resumoIndicadores(animais, hoje) {
+    var resumo = {
+      vacas: 0,
+      aguardando: 0,
+      naJanela: 0,
+      passou: 0,
+      prenheDentro: 0,
+      prenheFora: 0,
+      iepReal: 0,
+    };
+    var lista = animais || [];
+    for (var i = 0; i < lista.length; i += 1) {
+      if (lista[i].grupo !== "vacas") continue;
+      var item = indicadoresRepro(lista[i], hoje);
+      if (!item || item.tipo !== "vaca") continue;
+      resumo.vacas += 1;
+      if (item.janela.estado === "aguardando") resumo.aguardando += 1;
+      else if (item.janela.estado === "na-janela") resumo.naJanela += 1;
+      else if (item.janela.estado === "passou") resumo.passou += 1;
+      else if (item.janela.meta === "dentro") resumo.prenheDentro += 1;
+      else if (item.janela.meta === "fora") resumo.prenheFora += 1;
+      if (item.iep.tipo === "real") resumo.iepReal += 1;
+    }
+    return resumo;
+  }
+
   function dataUltimoParto(animal) {
     if (animal && animal.leite && animal.leite.dataParto) return animal.leite.dataParto;
     var historico = (animal && animal.historico) || [];
@@ -201,6 +303,9 @@
   return {
     GESTACAO_DIAS: GESTACAO_DIAS,
     SECAGEM_ANTES_PARTO: SECAGEM_ANTES_PARTO,
+    JANELA_INICIO: JANELA_INICIO,
+    JANELA_FIM: JANELA_FIM,
+    META_IEP: META_IEP,
     emGestacao: emGestacao,
     datasReprodutivas: datasReprodutivas,
     statusReprodutivo: statusReprodutivo,
@@ -208,6 +313,8 @@
     resumoLeite: resumoLeite,
     dataUltimoParto: dataUltimoParto,
     diasEmLactacao: diasEmLactacao,
+    indicadoresRepro: indicadoresRepro,
+    resumoIndicadores: resumoIndicadores,
     producaoAcumulada: producaoAcumulada,
     producaoRebanho: producaoRebanho,
     formatarData: formatarData,

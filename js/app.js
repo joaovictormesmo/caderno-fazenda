@@ -149,6 +149,7 @@
       extra = '<p class="prev">Sem previsão de parto</p>';
     }
     extra += htmlLinhaDl(animal, hoje);
+    extra += htmlIndicadoresCard(animal, hoje);
     return (
       '<a class="cartao" data-animal="' + esc(animal.id) + '" href="#animal/' + encodeURIComponent(animal.id) + '">' +
       '<div class="foto">' + brinco + (srcSegura(animal.foto)
@@ -368,6 +369,137 @@
       minimumFractionDigits: 0,
       maximumFractionDigits: 3,
     });
+  }
+
+  var NOTA_INDICADORES = "Dias pós-parto = hoje − último parto, e continua depois da secagem. A janela ideal vai do 45º ao 81º dia: com 284 dias de gestação, a concepção até o dia 81 fecha 365 dias (1 cria por ano). IEP real só quando há duas datas de parto; senão, IEP previsto = previsão de parto − último parto. Sem prenhez, o previsto fica em branco.";
+
+  function textoMeses(meses) {
+    return "~" + Number(meses).toLocaleString("pt-BR", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }) + " meses";
+  }
+
+  function textoMetaIep(diferenca) {
+    if (diferenca === 0) return "na meta de 365 dias";
+    var n = Math.abs(diferenca);
+    var unidade = n === 1 ? " dia " : " dias ";
+    return n + unidade + (diferenca < 0 ? "antes de 365" : "acima de 365");
+  }
+
+  function textoJanela(ind) {
+    var datas = C.formatarData(ind.janelaInicio) + " a " + C.formatarData(ind.janelaFim);
+    var j = ind.janela;
+    if (j.estado === "prenhe") {
+      var meta = j.meta === "fora" ? "fora da meta" : "dentro da meta";
+      var extra = "";
+      if (j.diaIa != null) {
+        extra = "IA no dia " + j.diaIa + " pós-parto";
+        if (j.meta === "fora") {
+          extra += ", " + j.diasAlem + (j.diasAlem === 1 ? " dia além" : " dias além");
+        }
+      }
+      return { rotulo: "prenhe · " + meta, datas: datas, extra: extra, classe: j.meta === "fora" ? "fora" : "dentro" };
+    }
+    var rotulos = {
+      aguardando: "aguardando janela",
+      "na-janela": "na janela",
+      passou: "janela passou",
+    };
+    return {
+      rotulo: rotulos[j.estado] || "",
+      datas: datas,
+      extra: "",
+      classe: j.estado === "passou" ? "fora" : "",
+    };
+  }
+
+  function textoIep(iep) {
+    if (!iep || iep.tipo === "sem-prenhez") {
+      return { rotulo: "IEP", valor: "— (sem prenhez)", extra: "" };
+    }
+    var rotulo = iep.tipo === "real" ? "IEP" : "IEP previsto";
+    return {
+      rotulo: rotulo,
+      valor: iep.dias + (iep.dias === 1 ? " dia" : " dias"),
+      extra: textoMeses(iep.meses) + " · " + textoMetaIep(iep.diferenca),
+    };
+  }
+
+  function htmlEmAberto() {
+    return '<strong class="em-aberto">em aberto</strong>';
+  }
+
+  function htmlIndicadoresCard(animal, hoje) {
+    var ind = C.indicadoresRepro(animal, hoje);
+    if (!ind) return "";
+    if (ind.tipo === "sem-parto") {
+      return (
+        '<div class="repro-card" data-testid="indicadores">' +
+        "<p><span>Dias pós-parto</span> " + htmlEmAberto() + "</p>" +
+        "<p><span>Janela ideal</span> " + htmlEmAberto() + "</p>" +
+        "<p><span>IEP</span> " + htmlEmAberto() + "</p>" +
+        "</div>"
+      );
+    }
+    var janela = textoJanela(ind);
+    var iep = textoIep(ind.iep);
+    return (
+      '<div class="repro-card" data-testid="indicadores">' +
+      "<p><span>Dias pós-parto</span> <strong>" + esc(String(ind.diasPosParto)) + "</strong></p>" +
+      "<p><span>" + esc(janela.datas) + '</span> <strong class="' + esc(janela.classe) + '">' + esc(janela.rotulo) + "</strong></p>" +
+      (janela.extra ? '<p class="miudo">' + esc(janela.extra) + "</p>" : "") +
+      "<p><span>" + esc(iep.rotulo) + "</span> <strong>" + esc(iep.valor) + "</strong></p>" +
+      (iep.extra ? '<p class="miudo">' + esc(iep.extra) + "</p>" : "") +
+      "</div>"
+    );
+  }
+
+  function htmlIndicadoresFicha(animal, hoje) {
+    var ind = C.indicadoresRepro(animal, hoje);
+    if (!ind) return "";
+    if (ind.tipo === "sem-parto") {
+      return (
+        '<section class="painel" data-testid="indicadores-ficha"><h3>Indicadores</h3>' +
+        '<dl class="dados">' +
+        "<div><dt>Dias pós-parto</dt><dd>" + htmlEmAberto() + "</dd></div>" +
+        "<div><dt>Janela ideal</dt><dd>" + htmlEmAberto() + "</dd></div>" +
+        "<div><dt>IEP</dt><dd>" + htmlEmAberto() + "</dd></div>" +
+        "</dl>" +
+        '<p class="nota">' + esc(NOTA_INDICADORES) + "</p></section>"
+      );
+    }
+    var janela = textoJanela(ind);
+    var iep = textoIep(ind.iep);
+    var valorJanela = esc(janela.datas) + "<br>" + esc(janela.rotulo) +
+      (janela.extra ? "<br>" + esc(janela.extra) : "");
+    var valorIep = esc(iep.valor) + (iep.extra ? "<br>" + esc(iep.extra) : "");
+    return (
+      '<section class="painel" data-testid="indicadores-ficha"><h3>Indicadores</h3>' +
+      '<dl class="dados">' +
+      campoDado("Dias pós-parto", String(ind.diasPosParto), true) +
+      "<div><dt>Janela ideal</dt><dd>" + valorJanela + "</dd></div>" +
+      "<div><dt>" + esc(iep.rotulo) + "</dt><dd>" + valorIep + "</dd></div>" +
+      "</dl>" +
+      '<p class="nota">' + esc(NOTA_INDICADORES) + "</p></section>"
+    );
+  }
+
+  function htmlResumoRepro(animais, hoje) {
+    var r = C.resumoIndicadores(animais, hoje);
+    if (!r.vacas) return "";
+    var partes = [r.prenheDentro + " dentro da meta"];
+    if (r.prenheFora) partes.push(r.prenheFora + " fora da meta");
+    if (r.naJanela) partes.push(r.naJanela + " na janela");
+    if (r.aguardando) partes.push(r.aguardando + " aguardando janela");
+    if (r.passou) partes.push(r.passou + " com a janela passada");
+    partes.push(r.iepReal ? r.iepReal + " com IEP real" : "nenhum IEP real");
+    return (
+      '<article class="metrica" data-testid="meta-prenhez"><p class="rotulo">Prenhez na meta</p>' +
+      '<p class="numero">' + r.prenheDentro + "<small>/" + r.vacas + "</small></p>" +
+      '<p class="sub">' + esc(partes.join(" · ")) + "</p>" +
+      '<p class="nota">Janela do 45º ao 81º dia pós-parto. Meta: concepção até o dia 81, para um parto em 365 dias.</p></article>'
+    );
   }
 
   function htmlLinhaDl(animal, hoje) {
@@ -644,6 +776,7 @@
       contador +
       "</div></header>" +
       htmlLactacao(animal) +
+      htmlIndicadoresFicha(animal, hoje) +
       '<section class="painel"><h3>Cadastro</h3><dl class="dados">' +
       campoDado("Nº", animal.numero == null ? "" : String(animal.numero), true) +
       campoDado("Raça", animal.raca || "", true) +
@@ -840,6 +973,7 @@
       '<p class="numero">' + (mediaPeso == null ? traco() : esc(numeroPt(mediaPeso)) + "<small>kg</small>") + "</p>" +
       '<p class="sub">média dos ' + pesos.length + " pesos lançados</p></article>" +
       htmlProducaoRebanho(animais, hoje) +
+      htmlResumoRepro(animais, hoje) +
       "</section>"
     );
   }
