@@ -389,5 +389,58 @@ assert(curva.pontos[curva.pico].kg === 16 && curva.pontos[curva.ultima].kg === 1
 assert(calc.pontosCurva({ grupo: "vacas", leite: { pesagens: [{ kgDia: 10, data: "2026-12-09" }] } }).tipo === "aberto", "sem parto não desenha");
 assert(app.includes("Date.now()") && app.includes("estado-planilha") && app.includes("formula-leite"), "status e conta visíveis");
 
+const adaptador = require("../js/adaptador.js");
+const migrar = require("../scripts/migrar.js");
+const voltou = adaptador.linhasParaCaderno(adaptador.cadernoParaLinhas(dados));
+assert(JSON.stringify(voltou) === JSON.stringify(dados), "json, linhas e de volta");
+for (const animal of dados.animais) {
+  const outro = voltou.animais.find((item) => item.id === animal.id);
+  assert(JSON.stringify(calc.diasEmLactacao(animal, diaDl)) === JSON.stringify(calc.diasEmLactacao(outro, diaDl)), "D.L ida e volta " + animal.id);
+  assert(JSON.stringify(calc.indicadoresRepro(animal, diaInd)) === JSON.stringify(calc.indicadoresRepro(outro, diaInd)), "indicadores ida e volta " + animal.id);
+  assert(JSON.stringify(calc.statusReprodutivo(animal, hoje)) === JSON.stringify(calc.statusReprodutivo(outro, hoje)), "status ida e volta " + animal.id);
+  assert(JSON.stringify(calc.datasReprodutivas(animal, hoje)) === JSON.stringify(calc.datasReprodutivas(outro, hoje)), "datas ida e volta " + animal.id);
+  assert(JSON.stringify(calc.resumoLeite(animal.leite && animal.leite.pesagens)) === JSON.stringify(calc.resumoLeite(outro.leite && outro.leite.pesagens)), "leite ida e volta " + animal.id);
+}
+assert(calc.producaoRebanho(dados.animais, diaDl).kg === calc.producaoRebanho(voltou.animais, diaDl).kg, "rebanho ida e volta");
+function semPlanilha(caderno) {
+  const copia = JSON.parse(JSON.stringify(caderno));
+  delete copia.planilha;
+  return copia;
+}
+function ordenar(valor) {
+  if (Array.isArray(valor)) return valor.map(ordenar);
+  if (valor && typeof valor === "object") {
+    return Object.keys(valor).sort().reduce((saida, chave) => {
+      saida[chave] = ordenar(valor[chave]);
+      return saida;
+    }, {});
+  }
+  return valor;
+}
+assert(JSON.stringify(ordenar(semPlanilha(adaptador.linhasParaCaderno(adaptador.cadernoParaLinhas(mesclado))))) === JSON.stringify(ordenar(semPlanilha(mesclado))), "mescla ida e volta");
+const semData = adaptador.cadernoParaLinhas(dados).eventos.filter((evento) => evento.animal_id === "discreta" && evento.tipo === "pesagem_leite" && evento.mes === 1)[0];
+assert(semData && semData.data === null && semData.kg === 18, "pesagem sem data continua sem data");
+assert(migrar.dataIso("09/12/2026") === "2026-12-09" && migrar.dataIso("09-12-2026") === "2026-12-09" && migrar.dataIso("09.12.2026") === "2026-12-09", "datas da planilha");
+assert(migrar.dataIso("9/12/2026") === "2026-12-09" && migrar.dataIso("09/12/26") === "2026-12-09" && migrar.dataIso("  09 - 12 - 2026 ") === "2026-12-09", "data curta e com espaço");
+assert(migrar.dataIso("31/02/2026") === "" && migrar.dataIso("29/02/2024") === "2024-02-29", "data impossível e bissexto");
+const csvTraco = [
+  "Data,Animal,Tipo de lançamento,Valor (kg),Touro / produto / dose,Observação,Quem lançou",
+  '"09-12-2026","Harmonia","Leite (kg)","17,00",,,LANCADOR_X',
+].join("\n");
+const comTraco = migrar.prepararCaderno(dados, csvTraco);
+const harmoniaTraco = comTraco.animais.find((animal) => animal.id === "harmonia");
+assert(harmoniaTraco.grupo === "novilhas" && harmoniaTraco.leite.dataParto == null, "harmonia continua sem parto");
+assert(harmoniaTraco.leite.pesagens.length === 1 && harmoniaTraco.leite.pesagens[0].kgDia === 17 && harmoniaTraco.leite.pesagens[0].data === "2026-12-09", "leite com data em traço");
+assert(calc.diasEmLactacao(harmoniaTraco, diaInd) === null, "D.L da harmonia segue em aberto");
+assert(!JSON.stringify(comTraco).includes("LANCADOR_X"), "autor fora da migração");
+const linhasTraco = adaptador.cadernoParaLinhas(comTraco);
+assert(JSON.stringify(semPlanilha(adaptador.linhasParaCaderno(linhasTraco))) === JSON.stringify(semPlanilha(comTraco)), "harmonia ida e volta");
+assert(JSON.stringify(linhasTraco.eventos.map((evento) => evento.id)) === JSON.stringify(adaptador.cadernoParaLinhas(migrar.prepararCaderno(dados, csvTraco)).eventos.map((evento) => evento.id)), "segunda leitura sem id novo");
+const schema = fs.readFileSync(path.join(raiz, "supabase/schema.sql"), "utf8");
+const vistaEventos = schema.slice(schema.indexOf("view public.caderno_eventos"), schema.indexOf("grant usage on schema public"));
+assert(schema.includes("enable row level security") && schema.includes("editores") && schema.includes("fotos"), "schema com rls, editores e fotos");
+assert(schema.includes("lancado_por") && !vistaEventos.includes("lancado_por") && !vistaEventos.includes("updated_by"), "quem lançou fora da leitura pública");
+assert(!/senha|password|banco/i.test(schema), "schema sem segredo financeiro");
+
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
 process.exit(falhas ? 1 : 0);
