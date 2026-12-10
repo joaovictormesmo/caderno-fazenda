@@ -302,6 +302,8 @@ create policy fotos_editor_apaga on storage.objects
   for delete to authenticated
   using (bucket_id = 'fotos' and public.eh_editor());
 
+-- O script de migração (scripts/migrar.js) usa a chave service_role.
+grant select, insert, update, delete on public.fazenda, public.touros, public.animais, public.eventos to service_role;
 revoke all on function public.registrar_auditoria() from public, anon, authenticated;
 revoke all on public.caderno_fazenda, public.caderno_touros, public.caderno_animais, public.caderno_eventos from public, anon, authenticated;
 grant select on public.caderno_fazenda, public.caderno_touros, public.caderno_animais, public.caderno_eventos to anon, authenticated;
