@@ -369,12 +369,27 @@
     return Number.isFinite(numero) ? numero : null;
   }
 
+  function dois(numero) {
+    return (numero < 10 ? "0" : "") + numero;
+  }
+
+  function dataCalendario(ano, mes, dia) {
+    if (ano < 1000 || ano > 9999 || mes < 1 || mes > 12 || dia < 1) return "";
+    var data = new Date(ano, mes - 1, dia);
+    if (data.getFullYear() !== ano || data.getMonth() !== mes - 1 || data.getDate() !== dia) return "";
+    return ano + "-" + dois(mes) + "-" + dois(dia);
+  }
+
   function dataIso(texto) {
-    var valor = String(texto || "").trim();
-    var br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(valor);
-    if (br) return br[3] + "-" + br[2] + "-" + br[1];
-    if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return valor;
-    return "";
+    var valor = String(texto || "").trim().replace(/\s+/g, "");
+    if (!valor) return "";
+    var iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
+    if (iso) return dataCalendario(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+    var br = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})$/.exec(valor);
+    if (!br) return "";
+    var ano = Number(br[3]);
+    if (br[3].length === 2) ano += 2000;
+    return dataCalendario(ano, Number(br[2]), Number(br[1]));
   }
 
   function analisarLancamentos(csv) {
@@ -390,8 +405,10 @@
     var saida = [];
     for (var i = 1; i < tabela.length; i += 1) {
       var linha = tabela[i];
+      var dataBruta = celula(linha, colData);
       saida.push({
-        data: dataIso(celula(linha, colData)),
+        data: dataIso(dataBruta),
+        dataBruta: dataBruta,
         animal: celula(linha, colAnimal),
         tipo: celula(linha, colTipo),
         valor: celula(linha, colValor),
@@ -512,22 +529,55 @@
     historico.push(evento);
   }
 
+  function nomeLinha(linha) {
+    return linha.animal || "sem nome";
+  }
+
+  function motivoIgnorado(linha, animais) {
+    var animal = acharAnimal(animais, linha.animal);
+    if (!animal) return nomeLinha(linha) + ": animal não encontrado";
+    var tipo = tipoLancamento(linha.tipo);
+    if (!tipo) return nomeLinha(linha) + ": tipo não reconhecido";
+    if (!linha.data) return nomeLinha(linha) + ': data "' + (linha.dataBruta || "") + '" não reconhecida';
+    if ((tipo === "leite" || tipo === "peso") && parseNumeroPt(linha.valor) == null) {
+      return nomeLinha(linha) + ": valor não reconhecido";
+    }
+    return "";
+  }
+
+  function textoEstadoPlanilha(info) {
+    if (!info || info.estado !== "ok") return "";
+    var n = Number(info.lidos) || 0;
+    var texto = "Planilha: " + n + (n === 1 ? " lançamento lido" : " lançamentos lidos");
+    var ignorados = info.ignorados || [];
+    if (!ignorados.length) return texto;
+    var q = ignorados.length;
+    var miolo = ignorados.slice(0, 2).join("; ");
+    if (q > 2) miolo += "; e mais " + (q - 2);
+    return texto + " · " + q + (q === 1 ? " ignorado" : " ignorados") + " (" + miolo + ")";
+  }
+
   function mesclarLancamentos(caderno, csv) {
     var copia = JSON.parse(JSON.stringify(caderno || {}));
     var animais = copia.animais || [];
     var lidos = 0;
+    var ignorados = [];
     analisarLancamentos(csv).forEach(function (linha) {
       if (!linha.animal && !linha.tipo) return;
       lidos += 1;
+      var motivo = motivoIgnorado(linha, animais);
+      if (motivo) {
+        ignorados.push(motivo);
+        return;
+      }
       var animal = acharAnimal(animais, linha.animal);
-      if (!animal) return;
       var tipo = tipoLancamento(linha.tipo);
       if (tipo === "leite") acrescentarLeite(animal, linha);
       else if (tipo === "peso") acrescentarPeso(animal, linha);
       else if (tipo === "parto") acrescentarParto(animal, linha);
       else if (tipo === "ia") acrescentarIa(animal, linha);
     });
-    copia.planilha = { estado: "ok", lidos: lidos };
+    copia.planilha = { estado: "ok", lidos: lidos, ignorados: ignorados };
     return copia;
   }
 
@@ -608,8 +658,10 @@
     diffDays: diffDays,
     textoDias: textoDias,
     parseISODate: parseISODate,
+    dataIso: dataIso,
     analisarLancamentos: analisarLancamentos,
     mesclarLancamentos: mesclarLancamentos,
+    textoEstadoPlanilha: textoEstadoPlanilha,
     ordenarPesagens: ordenarPesagens,
     detalheLeite: detalheLeite,
     pontosCurva: pontosCurva,

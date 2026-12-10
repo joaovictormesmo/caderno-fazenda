@@ -422,8 +422,7 @@
     if (!info) return "";
     if (info.estado === "ok") {
       var hora = info.quando ? textoHora(info.quando) : "";
-      return '<p class="nota-planilha" data-testid="estado-planilha">Planilha: ' +
-        info.lidos + (info.lidos === 1 ? " lançamento lido" : " lançamentos lidos") +
+      return '<p class="nota-planilha" data-testid="estado-planilha">' + esc(C.textoEstadoPlanilha(info)) +
         (hora ? " · atualizado às " + esc(hora) : "") + "</p>";
     }
     return '<p class="nota-planilha" data-testid="estado-planilha">Planilha: não foi possível ler. Mostrando o caderno salvo.</p>';
@@ -562,7 +561,10 @@
 
   function htmlLinhaDl(animal, hoje) {
     var dl = C.diasEmLactacao(animal, hoje);
-    if (!dl) return "";
+    if (!dl) {
+      var temLeite = animal && animal.leite && animal.leite.pesagens && animal.leite.pesagens.length;
+      return temLeite ? '<p class="dl" data-testid="dl-card">D.L ' + htmlEmAberto() + "</p>" : "";
+    }
     if (dl.tipo === "seca") return '<p class="dl">Seca</p>';
     if (dl.tipo === "sem-data") return '<p class="dl" data-testid="dl-card">D.L — informar data do parto</p>';
     var texto = "D.L " + dl.dias + (dl.dias === 1 ? " dia" : " dias");
@@ -605,7 +607,18 @@
 
   function htmlLactacao(animal) {
     var dl = C.diasEmLactacao(animal, new Date());
-    if (!dl) return "";
+    var contaTopo = textoCalculoLeite(animal, new Date());
+    if (!dl) {
+      if (!contaTopo) return "";
+      return '<p class="dl" data-testid="ultima-pesagem">' + esc(contaTopo.ultima) + "</p>" +
+        '<section class="metricas" data-testid="lactacao">' +
+        '<article class="metrica" data-testid="dias-lactacao"><p class="rotulo">Dias em lactação (D.L)</p>' +
+        '<p class="numero">' + htmlEmAberto() + '</p><p class="sub">sem data de parto</p></article>' +
+        '<article class="metrica" data-testid="producao-acumulada"><p class="rotulo">Produção acumulada</p>' +
+        '<p class="numero">—</p><p class="sub">Estimativa indisponível sem data de parto</p></article>' +
+        "</section>" +
+        '<p class="nota" data-testid="formula-leite">' + esc(contaTopo.media) + "</p>";
+    }
     var numero = "—";
     var sub = "informar data do parto";
     if (dl.tipo === "seca") {
@@ -627,7 +640,6 @@
         '<p class="numero">' + esc(numeroPt(acum.kg)) + "<small>kg</small></p>" +
         '<p class="sub">' + esc(conta && conta.acumulada ? conta.acumulada : "Estimativa arredondada") + "</p></article>";
     }
-    var contaTopo = textoCalculoLeite(animal, new Date());
     var linhaUltima = contaTopo
       ? '<p class="dl" data-testid="ultima-pesagem">' + esc(contaTopo.ultima) + "</p>"
       : "";
@@ -1361,9 +1373,9 @@
   function htmlCartaoLeite() {
     var linhas = linhasLeite();
     var legenda = {
-      ultima: "soma das últimas pesagens de cada vaca",
-      pico: "soma dos picos de cada vaca",
-      media: "soma das médias de cada vaca",
+      ultima: "soma das últimas pesagens de cada animal",
+      pico: "soma dos picos de cada animal",
+      media: "soma das médias de cada animal",
     };
     var campo = modoLeite === "pico" || modoLeite === "media" ? modoLeite : "ultima";
     var botoes = ["ultima", "pico", "media"].map(function (modo) {

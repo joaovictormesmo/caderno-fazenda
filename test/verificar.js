@@ -388,6 +388,59 @@ assert(curva.pontos[0].data === "2026-05-19" && curva.pontos[0].dl === 60 && cur
 assert(curva.pontos[curva.pico].kg === 16 && curva.pontos[curva.ultima].kg === 10 && curva.pontos[curva.ultima].dl === 264, "pico e última");
 assert(calc.pontosCurva({ grupo: "vacas", leite: { pesagens: [{ kgDia: 10, data: "2026-12-09" }] } }).tipo === "aberto", "sem parto não desenha");
 assert(app.includes("Date.now()") && app.includes("estado-planilha") && app.includes("formula-leite"), "status e conta visíveis");
+assert(app.includes("textoEstadoPlanilha") && app.includes("sem data de parto") && app.includes("cada animal"), "aviso e leite fora das vacas");
+
+assert(calc.dataIso("09/12/2026") === "2026-12-09", "data com barra");
+assert(calc.dataIso("09-12-2026") === "2026-12-09", "data com traço");
+assert(calc.dataIso("09.12.2026") === "2026-12-09", "data com ponto");
+assert(calc.dataIso("9/12/2026") === "2026-12-09", "dia sem zero");
+assert(calc.dataIso("9.1.2026") === "2026-01-09", "mês sem zero");
+assert(calc.dataIso("09/12/26") === "2026-12-09", "ano com dois dígitos");
+assert(calc.dataIso("  09 - 12 - 2026 ") === "2026-12-09", "espaços em volta");
+assert(calc.dataIso("2026-12-09") === "2026-12-09", "data iso");
+assert(calc.dataIso("31/02/2026") === "", "31 de fevereiro");
+assert(calc.dataIso("29/02/2025") === "", "ano não bissexto");
+assert(calc.dataIso("29/02/2024") === "2024-02-29", "ano bissexto");
+assert(calc.dataIso("31/04/2026") === "", "abril sem dia 31");
+assert(calc.dataIso("2026-02-31") === "", "iso impossível");
+
+const csvDatas = [
+  "Data,Animal,Tipo de lançamento,Valor (kg),Touro / produto / dose,Observação,Quem lançou",
+  '"09-12-2026","Harmonia","Leite (kg)","17,00",,,LANCADOR_X',
+  '"xx","Harmonia","Leite (kg)","1,00",,,LANCADOR_X',
+  '"09/12/2026","Fantasma","Leite (kg)","4,00",,,LANCADOR_X',
+  '"09/12/2026","Camponesa","Leite (kg)","abc",,,LANCADOR_X',
+  '"09/12/2026","Receita","Vacina","1",,,LANCADOR_X',
+].join("\n");
+const comDatas = calc.mesclarLancamentos(dados, csvDatas);
+const harmoniaLeite = comDatas.animais.find((a) => a.id === "harmonia");
+assert(harmoniaLeite.grupo === "novilhas", "harmonia continua novilha");
+assert(harmoniaLeite.leite && harmoniaLeite.leite.dataParto == null, "harmonia sem parto inventado");
+assert(harmoniaLeite.leite.pesagens.length === 1 && harmoniaLeite.leite.pesagens[0].kgDia === 17 && harmoniaLeite.leite.pesagens[0].data === "2026-12-09" && harmoniaLeite.leite.pesagens[0].fonte === "planilha", "leite da harmonia");
+assert(calc.diasEmLactacao(harmoniaLeite, new Date(2026, 11, 10)) === null, "D.L da harmonia segue em aberto");
+assert(calc.detalheLeite(harmoniaLeite, new Date(2026, 11, 10)).ultima.kgDia === 17, "ficha lê o leite da harmonia");
+const somaUltimas = (base) => base.animais.reduce((soma, animal) => {
+  const detalhe = calc.detalheLeite(animal, new Date(2026, 11, 10));
+  return soma + (detalhe ? detalhe.ultima.kgDia : 0);
+}, 0);
+assert(somaUltimas(comDatas) === somaUltimas(dados) + 17, "total de leite inclui a harmonia");
+assert(comDatas.animais.find((a) => a.id === "camponesa").leite.pesagens.every((p) => p.kgDia !== "abc"), "valor ruim não entra");
+assert(!JSON.stringify(comDatas).includes("LANCADOR_X"), "autor continua fora");
+assert(comDatas.planilha.lidos === 5 && comDatas.planilha.ignorados.length === 4, "lidas e ignoradas");
+assert(calc.textoEstadoPlanilha(comDatas.planilha) === 'Planilha: 5 lançamentos lidos · 4 ignorados (Harmonia: data "xx" não reconhecida; Fantasma: animal não encontrado; e mais 2)', "aviso curto");
+const csvUmIgnorado = [
+  "Data,Animal,Tipo de lançamento,Valor (kg)",
+  '"09-12-2026","Harmonia","Leite (kg)","17,00"',
+  '"xx","Harmonia","Leite (kg)","1"',
+].join("\n");
+const umIgnorado = calc.mesclarLancamentos(dados, csvUmIgnorado);
+assert(calc.textoEstadoPlanilha(umIgnorado.planilha) === 'Planilha: 2 lançamentos lidos · 1 ignorado (Harmonia: data "xx" não reconhecida)', "um ignorado");
+assert(umIgnorado.planilha.ignorados[0].indexOf("data") !== -1, "motivo da data");
+const csvValor = ["Data,Animal,Tipo de lançamento,Valor (kg)", '"09/12/2026","Discreta","Leite (kg)","abc"'].join("\n");
+const csvTipo = ["Data,Animal,Tipo de lançamento,Valor (kg)", '"09/12/2026","Discreta","Vacina","1"'].join("\n");
+assert(calc.textoEstadoPlanilha(calc.mesclarLancamentos(dados, csvValor).planilha).includes("Discreta: valor não reconhecido"), "valor não reconhecido");
+assert(calc.textoEstadoPlanilha(calc.mesclarLancamentos(dados, csvTipo).planilha).includes("Discreta: tipo não reconhecido"), "tipo não reconhecido");
+assert(calc.producaoRebanho(comDatas.animais, new Date(2026, 11, 10)).kg === calc.producaoRebanho(dados.animais, new Date(2026, 11, 10)).kg, "acumulada não inventa D.L");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
 process.exit(falhas ? 1 : 0);
