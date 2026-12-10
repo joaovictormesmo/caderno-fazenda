@@ -1759,60 +1759,6 @@ body.modo-edicao {
   background: var(--moldura);
 }
 
-html[data-tema="escuro"] body::before {
-  background-image:
-    linear-gradient(rgba(10, 14, 12, 0.82), rgba(10, 14, 12, 0.9)),
-    url("../img/fundo-pasto.jpg");
-}
-
-:root[data-tema="escuro"] {
-  color-scheme: dark;
-  --painel: rgba(22, 28, 25, 0.96);
-  --icone: #efe8dc;
-  --fundo: #121614;
-  --moldura: #1c2420;
-  --cartao: #24302a;
-  --cartao-claro: #2c3832;
-  --linha: #3d4a43;
-  --tinta: #f4efe6;
-  --mudo: #d5cec3;
-  --laranja: #f0a36a;
-  --laranja-forte: #ffc089;
-  --laranja-barra: #8a5a32;
-  --verde: #8ddeaf;
-  --verde-fundo: #1a3326;
-  --rosa: #f0b2ab;
-  --rosa-fundo: #3a2422;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="claro"]) body::before {
-    background-image:
-      linear-gradient(rgba(10, 14, 12, 0.82), rgba(10, 14, 12, 0.9)),
-      url("../img/fundo-pasto.jpg");
-  }
-
-  :root:not([data-tema="claro"]) {
-    color-scheme: dark;
-    --painel: rgba(22, 28, 25, 0.96);
-    --icone: #efe8dc;
-    --fundo: #121614;
-    --moldura: #1c2420;
-    --cartao: #24302a;
-    --cartao-claro: #2c3832;
-    --linha: #3d4a43;
-    --tinta: #f4efe6;
-    --mudo: #d5cec3;
-    --laranja: #f0a36a;
-    --laranja-forte: #ffc089;
-    --laranja-barra: #8a5a32;
-    --verde: #8ddeaf;
-    --verde-fundo: #1a3326;
-    --rosa: #f0b2ab;
-    --rosa-fundo: #3a2422;
-  }
-}
-
 @media print {
   .splash,
   .rodape-caderno {

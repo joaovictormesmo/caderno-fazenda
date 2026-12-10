@@ -19,23 +19,6 @@ import * as Api from "./api.js";
   }
   if (splash) window.setTimeout(fecharSplash, 1000);
 
-  var tema = "auto";
-  try { tema = window.localStorage.getItem("caderno-tema") || "auto"; } catch (erro) { tema = "auto"; }
-  function aplicarTema(modo) {
-    tema = modo === "claro" || modo === "escuro" ? modo : "auto";
-    if (tema === "auto") document.documentElement.removeAttribute("data-tema");
-    else document.documentElement.setAttribute("data-tema", tema);
-    try { window.localStorage.setItem("caderno-tema", tema); } catch (erroTema) { /* o tema fica só nesta visita */ }
-    var meta = document.querySelector('meta[name="theme-color"]');
-    var escuro = tema === "escuro" || (tema === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    if (meta) meta.setAttribute("content", escuro ? "#121614" : "#efe8dc");
-  }
-  aplicarTema(tema);
-  function ciclarTema() {
-    aplicarTema(tema === "auto" ? "claro" : tema === "claro" ? "escuro" : "auto");
-    if (caderno) render();
-  }
-
   var C = window.CadernoCalculos;
   var V = window.CadernoValidacoes;
   var F = window.CadernoFila;
@@ -1682,8 +1665,6 @@ import * as Api from "./api.js";
     } else {
       acoes = '<button type="button" class="toque toque-discreto" data-entrar>Entrar</button>';
     }
-    acoes += '<button type="button" class="toque toque-discreto" data-tema aria-pressed="' + (tema === "auto" ? "false" : "true") + '">' +
-      (tema === "claro" ? "Claro" : tema === "escuro" ? "Escuro" : "Tema") + "</button>";
     var form = "";
     if (entrarAberto && !sessao) {
       form = '<form class="entrar-form" data-form-entrar>' +
@@ -2113,10 +2094,6 @@ import * as Api from "./api.js";
       }
       if (alvo && alvo.closest && alvo.closest("[data-sair]")) {
         if (supabase) Api.sair(supabase);
-        return;
-      }
-      if (alvo && alvo.closest && alvo.closest("[data-tema]")) {
-        ciclarTema();
         return;
       }
       if (alvo && alvo.closest && alvo.closest("[data-pedir-excluir]")) {
