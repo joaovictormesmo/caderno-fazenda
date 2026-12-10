@@ -2,22 +2,20 @@ import * as Api from "./api.js";
 
 "use strict";
 
-  var splash = document.getElementById("splash");
-  function fecharSplash() {
-    if (!splash || splash.getAttribute("data-fechando") === "1") return;
-    splash.setAttribute("data-fechando", "1");
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      splash.remove();
-      return;
-    }
-    splash.classList.add("saindo");
-    var retirar = function () {
-      if (splash.parentNode) splash.remove();
+  function marca() {
+    var cfg = window.CADERNO_CONFIG || {};
+    return {
+      nome: cfg.FAZENDA_NOME || "Caderno",
+      frase: cfg.FAZENDA_FRASE || "",
+      proprietario: cfg.PROPRIETARIO || "",
+      fundo: cfg.FOTO_FUNDO || "",
     };
-    splash.addEventListener("transitionend", retirar);
-    window.setTimeout(retirar, 400);
   }
-  if (splash) window.setTimeout(fecharSplash, 1000);
+
+  function estiloFundo(caminho) {
+    var limpo = String(caminho || "").replace(/["\\]/g, "");
+    return limpo ? "--foto-entrada: url(\"" + limpo + "\")" : "";
+  }
 
   var C = window.CadernoCalculos;
   var V = window.CadernoValidacoes;
@@ -27,6 +25,7 @@ import * as Api from "./api.js";
   var supabase = null;
   var sessao = null;
   var editorAtivo = false;
+  var acesso = null;
   var entrarAberto = false;
   var entrarAviso = "";
   var salvando = false;
@@ -1061,7 +1060,7 @@ import * as Api from "./api.js";
     var donos = nomesResponsaveis(fazenda);
     var donosTexto = donos.length ? donos.join(" e ") : "em aberto";
     var local = emBranco(fazenda.local) ? "em aberto" : fazenda.local;
-    var nomeFazenda = emBranco(fazenda.nome) ? "Rebanho Santa Terezinha" : fazenda.nome;
+    var nomeFazenda = emBranco(fazenda.nome) ? marca().nome : fazenda.nome;
     doc.setProperties({ title: "Ficha de " + (animal.nome || "animal"), creator: nomeFazenda });
 
     var margem = 32;
@@ -1490,9 +1489,55 @@ import * as Api from "./api.js";
     return { animal: null, html: htmlLista(atual.grupo) };
   }
 
+  function htmlEntrada(aviso) {
+    var m = marca();
+    return '<section class="entrada" data-testid="entrada" style="' + estiloFundo(m.fundo) + '">' +
+      '<div class="entrada-card">' +
+      "<h1>" + esc(m.nome) + "</h1>" +
+      (m.frase ? "<p class=\"entrada-frase\">" + esc(m.frase) + "</p>" : "") +
+      '<form class="entrar-form" data-form-entrar>' +
+      '<label for="entrar-email">E-mail</label>' +
+      '<input id="entrar-email" class="toque" type="email" autocomplete="email" required>' +
+      '<button type="submit" class="toque toque-salvar" data-entrar>Entrar</button>' +
+      (aviso ? '<p role="status">' + esc(aviso) + "</p>" : "") +
+      "</form>" +
+      '<p class="entrada-dono">Proprietário: ' + esc(m.proprietario) + "</p>" +
+      "</div></section>";
+  }
+
+  function desenharEntrada() {
+    document.title = marca().nome;
+    app.classList.remove("carregando");
+    document.body.classList.remove("modo-edicao");
+    app.innerHTML = htmlEntrada(entrarAviso);
+  }
+
+  function desenharNegado() {
+    document.title = marca().nome;
+    app.classList.remove("carregando");
+    document.body.classList.remove("modo-edicao");
+    app.innerHTML = '<section class="entrada" data-testid="acesso-negado" style="' + estiloFundo(marca().fundo) + '">' +
+      '<div class="entrada-card"><h1>' + esc(marca().nome) + "</h1>" +
+      '<p class="aviso-lancamento" role="status">Acesso ainda não liberado</p>' +
+      '<button type="button" class="toque" data-sair>Sair</button></div></section>';
+  }
+
   function render() {
+    if (!sessao) {
+      desenharEntrada();
+      return;
+    }
+    if (acesso === "negado") {
+      desenharNegado();
+      return;
+    }
+    if (!caderno) {
+      app.classList.remove("carregando");
+      app.innerHTML = '<p class="entrada-espera">Abrindo o caderno…</p>';
+      return;
+    }
     var fazenda = caderno.fazenda || {};
-    var nome = fazenda.nome || "Rebanho Santa Terezinha";
+    var nome = fazenda.nome || marca().nome;
     var local = fazenda.local || "";
     var donos = nomesResponsaveis(fazenda);
     var atual = rota();
@@ -2003,13 +2048,15 @@ import * as Api from "./api.js";
       var caminho = "animais/" + animal.id + ".webp";
       return Api.enviarFoto(supabase, caminho, blob).then(function () {
         var base = (window.CADERNO_CONFIG.SUPABASE_URL || "").replace(/\/$/, "");
-        var url = base + "/storage/v1/object/public/fotos/" + caminho;
+        var canonica = base + "/storage/v1/object/public/fotos/" + caminho;
         var fotoPosicao = window.CadernoFoto.posicaoCss(percentual);
-        return Api.salvarAnimal(supabase, { id: animal.id, foto: url, fotoPosicao: fotoPosicao }, false).then(function () {
-          animal.foto = url;
-          animal.fotoPosicao = fotoPosicao;
-          cadastroUi.aviso = "Foto salva.";
-          render();
+        return Api.urlAssinada(supabase, caminho).then(function (url) {
+          return Api.salvarAnimal(supabase, { id: animal.id, foto: canonica, fotoPosicao: fotoPosicao }, false).then(function () {
+            animal.foto = url;
+            animal.fotoPosicao = fotoPosicao;
+            cadastroUi.aviso = "Foto salva.";
+            render();
+          });
         });
       });
     }).catch(function () {
@@ -2039,13 +2086,21 @@ import * as Api from "./api.js";
     }).catch(function () {});
   }
 
+  var ouvintesProntos = false;
+
   function iniciar(dados) {
     caderno = dados;
+    if (ouvintesProntos) {
+      render();
+      if (editorAtivo) enviarPendentes();
+      return;
+    }
+    ouvintesProntos = true;
     window.addEventListener("hashchange", function () {
       trocarVista();
     });
     document.addEventListener("keydown", function (evento) {
-      if (evento.key !== "Escape") return;
+      if (evento.key !== "Escape" || !caderno) return;
       var atual = rota();
       if (atual.tipo === "animal") {
         var animal = (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0];
@@ -2153,7 +2208,7 @@ import * as Api from "./api.js";
       entrarAviso = "Enviando…";
       render();
       Api.enviarLink(supabase, email, location.origin + location.pathname).then(function () {
-        entrarAviso = "Link enviado. Abra o e-mail neste aparelho.";
+        entrarAviso = "Confira seu e-mail e abra o link neste aparelho";
         render();
       }).catch(function () {
         entrarAviso = "Não foi possível enviar o link.";
@@ -2167,9 +2222,44 @@ import * as Api from "./api.js";
     if (editorAtivo) enviarPendentes();
   }
 
+  var geracaoAcesso = 0;
+
+  function liberar(nova) {
+    var minha = ++geracaoAcesso;
+    sessao = nova || null;
+    if (!sessao) {
+      editorAtivo = false;
+      acesso = null;
+      caderno = null;
+      entrarAberto = false;
+      desenharEntrada();
+      return;
+    }
+    Api.papelDe(supabase).then(function (papel) {
+      if (minha !== geracaoAcesso) return;
+      acesso = papel;
+      editorAtivo = papel === "editor";
+      if (papel === "negado") {
+        caderno = null;
+        desenharNegado();
+        return;
+      }
+      return Api.carregarCaderno(supabase, window.CadernoAdaptador).then(function (dados) {
+        if (minha !== geracaoAcesso) return;
+        iniciar(dados);
+        if (editorAtivo) enviarPendentes();
+      });
+    }).catch(function () {
+      if (minha !== geracaoAcesso) return;
+      acesso = "negado";
+      desenharNegado();
+    });
+  }
+
   function abrirCaderno() {
+    document.title = marca().nome;
+    if (!ouvintesProntos) iniciar(null);
     var cfg = window.CADERNO_CONFIG || {};
-    var pronto = Promise.resolve();
     if (cfg.SUPABASE_URL && cfg.ANON_KEY) {
       try {
         supabase = Api.criarCliente(cfg.SUPABASE_URL, cfg.ANON_KEY);
@@ -2178,40 +2268,17 @@ import * as Api from "./api.js";
       }
     }
     if (!supabase) {
-      pronto = Api.carregarJson(window.CadernoAdaptador);
-    } else {
-      pronto = supabase.auth.getSession().catch(function () {
-        return { data: {} };
-      }).then(function (resultado) {
-        sessao = resultado.data && resultado.data.session ? resultado.data.session : null;
-        return Api.carregarCaderno(supabase, window.CadernoAdaptador);
-      }).then(function (dados) {
-        if (!sessao) return dados;
-        return Api.souEditor(supabase).then(function (sim) {
-          editorAtivo = sim;
-          return dados;
-        });
-      });
-      supabase.auth.onAuthStateChange(function (_evento, nova) {
-        sessao = nova;
-        if (!sessao) {
-          editorAtivo = false;
-          entrarAberto = false;
-          if (caderno) render();
-          return;
-        }
-        Api.souEditor(supabase).then(function (sim) {
-          editorAtivo = sim;
-          if (caderno) render();
-          if (sim) enviarPendentes();
-        });
-      });
+      desenharEntrada();
+      return;
     }
-    pronto.then(iniciar).catch(function () {
-      app.classList.remove("carregando");
-      app.innerHTML =
-        '<p class="erro-carga">Não foi possível abrir <code>data/animais.json</code>. ' +
-        "Na pasta do site, use um servidor local, por exemplo <code>python3 -m http.server</code>.</p>";
+    supabase.auth.onAuthStateChange(function (_evento, nova) {
+      liberar(nova);
+    });
+    supabase.auth.getSession().catch(function () {
+      return { data: {} };
+    }).then(function (resultado) {
+      if (sessao) return;
+      liberar(resultado.data && resultado.data.session);
     });
   }
 

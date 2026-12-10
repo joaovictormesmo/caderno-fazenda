@@ -175,9 +175,11 @@ O Supabase é o banco (Postgres), o login e o lugar das fotos. A página continu
 1. No menu do projeto, abra **SQL Editor**.
 2. **New query**.
 3. Abra o arquivo `supabase/schema.sql` deste repositório, copie o conteúdo inteiro e cole na consulta.
-4. **Run**. Se aparecer “Success”, as tabelas, as regras de leitura e o espaço `fotos` foram criados.
+4. **Run**. Se aparecer “Success”, as tabelas, as regras e o espaço `fotos` foram criados.
 
-Quem visita o site, sem login, só consegue ler o caderno. A coluna de quem lançou existe no banco e não sai nessa leitura. Gravar, alterar e apagar só funciona para quem estiver na tabela `editores`.
+A coluna de quem lançou existe no banco e não sai na tela. Gravar só funciona para quem estiver em `editores`. Ver o caderno exige login e um nome em `editores` ou em `leitores`.
+
+Quando o site novo já estiver publicado, rode também `supabase/acesso-fechado.sql` no SQL Editor. Não rode esse arquivo enquanto o site antigo, que ainda mostra o rebanho sem login, estiver no ar: ele tiraria a leitura de quem não entrou.
 
 ### 3. Cadastrar um editor
 
@@ -191,7 +193,16 @@ insert into public.editores (user_id)
 values ('00000000-0000-0000-0000-000000000000');
 ```
 
-O primeiro editor entra por aqui, porque a tabela ainda está vazia. O site ainda não tem tela de login: este cadastro só deixa a migração e os passos seguintes saberem quem pode escrever.
+O primeiro editor entra por aqui, porque a tabela ainda está vazia.
+
+Para uma pessoa que só pode ver, crie o usuário do mesmo jeito e rode:
+
+```sql
+insert into public.leitores (user_id)
+values ('00000000-0000-0000-0000-000000000000');
+```
+
+Quem não está em `editores` nem em `leitores` não vê o rebanho.
 
 ### 4. Onde ficam as duas chaves
 
@@ -216,7 +227,13 @@ No Supabase, em **Authentication → URL Configuration**, inclua o endereço em 
 
 ## Passo 3: usar o caderno
 
-A abertura some sozinha em um segundo. A visão geral mostra, com os cálculos do próprio caderno, os partos previstos, quem está na janela de secagem, a conferência da IA no 21º dia e o leite do rebanho. O que não tiver data aparece como “em aberto”.
+Quem não entrou vê só a tela de entrada: o nome, a frase e a foto de fundo que estão em `js/config.js`, o e-mail e o botão **Entrar**. O link chega no e-mail. A sessão fica neste aparelho até **Sair**.
+
+O nome da fazenda, a frase, o proprietário mostrado e a foto de fundo mudam só nesse arquivo. O rodapé da entrada diz “Proprietário:” e o nome configurado.
+
+Quem entra e está em `editores` vê o caderno em modo edição. Quem está em `leitores` só vê, no modo visita. Um e-mail que não está em nenhuma das duas listas vê “Acesso ainda não liberado” e nenhum animal.
+
+A visão geral mostra, com os cálculos do próprio caderno, os partos previstos, quem está na janela de secagem, a conferência da IA no 21º dia e o leite do rebanho. O que não tiver data aparece como “em aberto”.
 
 O caderno fica sempre claro, no computador e no telefone. O texto escuro sobre o cartão claro é para ler no sol.
 

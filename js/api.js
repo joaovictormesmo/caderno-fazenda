@@ -38,14 +38,75 @@ export async function carregarCaderno(cliente, adaptador) {
     });
     caderno._eventos = eventos.data || [];
     caderno.aviso = "";
-    return caderno;
+    return assinarCaderno(cliente, caderno);
   } catch (erro) {
     return cadernoDoJson(adaptador);
   }
 }
 
+function caminhoNoBucket(url) {
+  var texto = String(url || "");
+  var marcas = ["/object/public/fotos/", "/object/sign/fotos/", "/object/authenticated/fotos/"];
+  for (var i = 0; i < marcas.length; i += 1) {
+    var n = texto.indexOf(marcas[i]);
+    if (n >= 0) return decodeURIComponent(texto.slice(n + marcas[i].length).split("?")[0]);
+  }
+  return "";
+}
+
+export async function assinarCaderno(cliente, caderno) {
+  var vistos = {};
+  var fila = [caderno];
+  var visitados = [];
+  while (fila.length) {
+    var no = fila.pop();
+    if (!no || typeof no !== "object") continue;
+    if (visitados.indexOf(no) !== -1) continue;
+    visitados.push(no);
+    var chaves = Object.keys(no);
+    for (var c = 0; c < chaves.length; c += 1) {
+      var valor = no[chaves[c]];
+      if (typeof valor === "string") {
+        var caminho = caminhoNoBucket(valor);
+        if (caminho) vistos[caminho] = true;
+      } else if (valor && typeof valor === "object") {
+        fila.push(valor);
+      }
+    }
+  }
+  var mapa = {};
+  var caminhos = Object.keys(vistos);
+  for (var i = 0; i < caminhos.length; i += 1) {
+    var assinou = await cliente.storage.from("fotos").createSignedUrl(caminhos[i], 3600);
+    if (!assinou.error && assinou.data && assinou.data.signedUrl) mapa[caminhos[i]] = assinou.data.signedUrl;
+  }
+  function trocar(alvo) {
+    if (!alvo || typeof alvo !== "object") return;
+    var lista = Object.keys(alvo);
+    for (var k = 0; k < lista.length; k += 1) {
+      var item = alvo[lista[k]];
+      if (typeof item === "string") {
+        var foto = caminhoNoBucket(item);
+        if (foto && mapa[foto]) alvo[lista[k]] = mapa[foto];
+      } else if (item && typeof item === "object") {
+        trocar(item);
+      }
+    }
+  }
+  trocar(caderno);
+  return caderno;
+}
+
 export async function carregarJson(adaptador) {
   return cadernoDoJson(adaptador);
+}
+
+export async function papelDe(cliente) {
+  var editor = await cliente.from("editores").select("user_id").limit(1);
+  if (!editor.error && editor.data && editor.data.length) return "editor";
+  var leitor = await cliente.from("leitores").select("user_id").limit(1);
+  if (!leitor.error && leitor.data && leitor.data.length) return "leitor";
+  return "negado";
 }
 
 export async function souEditor(cliente) {
@@ -90,6 +151,12 @@ export async function salvarAnimal(cliente, linha, novo) {
 export async function excluirAnimal(cliente, id) {
   var resultado = await cliente.from("animais").delete().eq("id", id);
   if (resultado.error) throw resultado.error;
+}
+
+export async function urlAssinada(cliente, caminho) {
+  var assinou = await cliente.storage.from("fotos").createSignedUrl(caminho, 3600);
+  if (assinou.error || !assinou.data) throw assinou.error || new Error("foto");
+  return assinou.data.signedUrl;
 }
 
 export async function enviarFoto(cliente, caminho, blob) {

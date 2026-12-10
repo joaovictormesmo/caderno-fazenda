@@ -312,8 +312,9 @@ assert(!/src=["']\//.test(app) && !/href=["']\//.test(css), "sem raiz absoluta n
 assert(html.includes('lang="pt-BR"'), "idioma");
 assert(html.includes('name="color-scheme" content="light"') && css.includes("color-scheme: light"), "só claro");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");
-assert(html.includes('id="splash"') && html.includes("Rebanho Santa Terezinha") && !html.includes("Clique para abrir"), "abertura automática");
-assert(app.includes("fecharSplash") && app.includes("setTimeout(fecharSplash, 1000)"), "abertura some em um segundo");
+assert(app.includes('data-testid="entrada"') && app.includes("Confira seu e-mail e abra o link neste aparelho"), "tela de entrada");
+assert(app.includes("Acesso ainda não liberado") && app.includes("Proprietário:"), "acesso e proprietário");
+assert(!html.includes("Santa Terezinha") && !app.includes("Santa Terezinha"), "marca só na configuração");
 assert(css.includes("pointer: coarse") && css.includes("fundo-pasto.jpg") && css.includes("pulso-splash"), "estilo da abertura");
 assert(css.includes("--dur-entrar") && css.includes("--ease-entrar") && css.includes("--revelar-deslocamento"), "tempos de animação");
 assert(css.includes("prefers-reduced-motion: reduce"), "reduced motion");
@@ -503,6 +504,11 @@ assert(duplicadoFila.duplicado && duplicadoFila.duplicado.origem === "fila", "du
 Fila.retirar(caixa, "a");
 assert(Fila.contar(caixa) === 1 && Fila.pendentes(caixa)[0].id === idFila, "fila tira o que já foi enviado");
 assert(schema.includes("to_jsonb(new) - 'updated_at'") && schema.includes("revoke all on function public.registrar_auditoria()"), "auditoria ignora atualização vazia");
+const migracao = fs.readFileSync(path.join(raiz, "supabase/acesso-fechado.sql"), "utf8");
+assert(schema.includes("pode_ler") && schema.includes("leitores") && migracao.includes("pode_ler"), "leitura só de quem está na lista");
+assert(!/grant select on public\.caderno_fazenda, public\.caderno_touros, public\.caderno_animais, public\.caderno_eventos to anon/.test(schema + migracao), "anon sem as views");
+assert(config.includes("FAZENDA_NOME") && config.includes("PROPRIETARIO") && config.includes("FOTO_FUNDO"), "marca configurável");
+assert(app.includes("createSignedUrl") || api.includes("createSignedUrl"), "fotos com link assinado");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
 process.exit(falhas ? 1 : 0);
