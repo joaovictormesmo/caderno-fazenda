@@ -202,7 +202,17 @@ O primeiro editor entra por aqui, porque a tabela ainda está vazia. O site aind
 
 Não cole a `service_role` no site, no `js/config.js`, no GitHub, nem numa mensagem. Se ela vazar, outra pessoa pode alterar o banco inteiro.
 
-O arquivo `js/config.exemplo.js` mostra onde a URL e a chave anon vão ficar num passo futuro. Copiar esse exemplo ainda não muda o site. O `js/config.js` real fica de fora do Git.
+A URL e a chave anon, que é pública, ficam em `js/config.js` e podem ir no Git. A chave service_role continua só no seu computador, na hora de rodar a migração, e nunca entra no site nem no Git.
+
+## Passo 2: entrar e lançar
+
+O caderno passa a ler as views do Supabase. Se o banco não responder, abre o `data/animais.json` e avisa: “Dados podem estar desatualizados”. A planilha do Google não é mais consultada.
+
+No rodapé, **Entrar** pede o e-mail e manda um link mágico. **Sair** aparece depois do login. Só quem está na tabela `editores` vê **Lançar** e, na ficha, o histórico de mudanças: a data e que foi uma conta de editor, sem o nome de quem lançou.
+
+O lançamento pede animal, tipo, data, kg quando for leite ou peso, e touro só na IA. Se já existir o mesmo animal, tipo e data, a página pergunta se substitui. Sem rede, o lançamento fica neste aparelho e aparece como pendente até a conexão voltar.
+
+No Supabase, em **Authentication → URL Configuration**, inclua o endereço em que o site abre (no computador e, se já estiver publicado, o do GitHub Pages). Sem isso o link do e-mail não volta para o caderno.
 
 ### 5. Copiar os dados
 

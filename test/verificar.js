@@ -295,7 +295,10 @@ assert(calc.diasEmLactacao(secaInd, diaInd).tipo === "seca" && calc.indicadoresR
 assert(app.includes("Dias pós-parto = hoje") && app.includes("— (sem prenhez)") && app.includes("em aberto"), "textos dos indicadores");
 assert(app.includes("Baixar PDF") && app.includes("js/vendor/jspdf.umd.min.js"), "botão de pdf");
 assert(app.includes("fonts/outfit-400.ttf") && app.includes("fonts/outfit-500.ttf"), "fonte do pdf");
-assert(!/jsdelivr|unpkg|cdnjs|googleapis/i.test(app + html), "sem cdn");
+const api = fs.readFileSync(path.join(raiz, "js/api.js"), "utf8");
+const supabaseCdn = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
+assert(api.includes(supabaseCdn), "supabase em versão fixa");
+assert(!/jsdelivr|unpkg|cdnjs|googleapis/i.test((app + html + api).split(supabaseCdn).join("")), "sem outro cdn");
 assert(fs.existsSync(path.join(raiz, "js/vendor/jspdf.umd.min.js")), "jsPDF no repositório");
 assert(!app.includes("Sem parto") && !app.includes("não se aplic"), "sem a frase de não se aplica");
 assert(porId.solucao.leite === null && porId.honesta.leite === null, "novilha sem leite");
@@ -304,7 +307,7 @@ assert(porId.boi.leite === null && porId.bezerro.leite === null, "jovens sem lei
 assert(!/<(?:script|link)[^>]+(?:src|href)=["']\//.test(html), "HTML com caminhos relativos");
 assert(html.includes('href="css/estilos.css"'), "css relativo");
 assert(html.includes('src="js/app.js"'), "js relativo");
-assert(app.includes('fetch("data/animais.json"'), "json relativo");
+assert(api.includes('fetch("data/animais.json"'), "json relativo");
 assert(!/src=["']\//.test(app) && !/href=["']\//.test(css), "sem raiz absoluta no js/css");
 assert(html.includes('lang="pt-BR"'), "idioma");
 assert(html.includes('id="splash"') && html.includes("Clique para abrir") && html.includes("Toque para entrar"), "abertura");
@@ -315,7 +318,10 @@ assert(css.includes("prefers-reduced-motion: reduce"), "reduced motion");
 assert(css.includes("@media (hover: hover)"), "hover só com ponteiro");
 assert(app.includes("IntersectionObserver"), "revelar com observer");
 assert(!css.includes("transition: box-shadow") && !css.includes("transition: border-color"), "sem transitar sombra ou borda");
-assert(app.includes("mesclarLancamentos") && app.includes("14hqpoQ9RzOnXZsyOqts3vtstP7asGeHsGT99L6MEMGE"), "planilha de lançamentos");
+assert(app.includes("formula-leite") && api.includes("Dados podem estar desatualizados"), "aviso quando o banco falha");
+assert(!app.includes("14hqpoQ9RzOnXZsyOqts3vtstP7asGeHsGT99L6MEMGE") && !api.includes("googleapis"), "sem a planilha no site");
+assert(app.includes("data-entrar") && app.includes("data-sair") && app.includes("data-testid=\"lancamento\""), "entrar e lançar");
+assert(!app.includes("confirm("), "substituição sem confirm");
 assert(!app.includes("Quem lançou"), "coluna de autor fora do site");
 
 const csvLancamentos = [
@@ -387,7 +393,7 @@ assert(curva.tipo === "curva" && curva.semData === 1 && curva.pontos.length === 
 assert(curva.pontos[0].data === "2026-05-19" && curva.pontos[0].dl === 60 && curva.pontos[0].kg === 16, "D.L da primeira data");
 assert(curva.pontos[curva.pico].kg === 16 && curva.pontos[curva.ultima].kg === 10 && curva.pontos[curva.ultima].dl === 264, "pico e última");
 assert(calc.pontosCurva({ grupo: "vacas", leite: { pesagens: [{ kgDia: 10, data: "2026-12-09" }] } }).tipo === "aberto", "sem parto não desenha");
-assert(app.includes("Date.now()") && app.includes("estado-planilha") && app.includes("formula-leite"), "status e conta visíveis");
+assert(app.includes("formula-leite"), "conta do leite visível");
 
 const adaptador = require("../js/adaptador.js");
 const migrar = require("../scripts/migrar.js");
@@ -441,6 +447,40 @@ const vistaEventos = schema.slice(schema.indexOf("view public.caderno_eventos"),
 assert(schema.includes("enable row level security") && schema.includes("editores") && schema.includes("fotos"), "schema com rls, editores e fotos");
 assert(schema.includes("lancado_por") && !vistaEventos.includes("lancado_por") && !vistaEventos.includes("updated_by"), "quem lançou fora da leitura pública");
 assert(!/senha|password|banco/i.test(schema), "schema sem segredo financeiro");
+const config = fs.readFileSync(path.join(raiz, "js/config.js"), "utf8");
+assert(config.includes("https://ufybfrfliuvvgxbdropf.supabase.co"), "url publica");
+assert(config.includes("sb_publishable_QWyysKJS2JZlnMTlcIVkIA__Sm4AlJX"), "chave anon publica");
+assert(!/service_role/i.test(config + app + api + html), "sem chave de serviço no site");
+assert(!fs.readFileSync(path.join(raiz, ".gitignore"), "utf8").includes("js/config.js"), "config.js pode ir no git");
+const Vld = require("../js/editor/validacoes.js");
+const Fila = require("../js/editor/fila.js");
+assert(Vld.dataValida("2026-12-09") && !Vld.dataValida("2026-02-31") && !Vld.dataValida(""), "data do lançamento");
+assert(!Vld.validarLancamento({ animalId: "discreta", tipo: "leite", data: "2026-12-10", kg: "0" }, [], []).ok, "kg zero");
+assert(!Vld.validarLancamento({ animalId: "discreta", tipo: "leite", data: "2026-12-10", kg: "-2" }, [], []).ok, "kg negativo");
+const leiteOk = Vld.validarLancamento({ animalId: "discreta", tipo: "leite", data: "2026-12-10", kg: "17,5" }, [], []);
+assert(leiteOk.ok && leiteOk.kg === 17.5 && leiteOk.duplicado === null, "kg com vírgula");
+const partosDiscreta = [{ id: "p", animal_id: "discreta", tipo: "parto", data: "2026-03-20" }];
+assert(!Vld.validarLancamento({ animalId: "discreta", tipo: "ia", data: "2026-03-19" }, partosDiscreta, []).ok, "ia antes do parto");
+assert(Vld.validarLancamento({ animalId: "discreta", tipo: "ia", data: "2026-03-20" }, partosDiscreta, []).ok, "ia no dia do parto");
+assert(Vld.validarLancamento({ animalId: "harmonia", tipo: "ia", data: "2026-12-01" }, [], []).ok, "ia sem parto anterior");
+assert(Vld.validarLancamento({ animalId: "receita", tipo: "cio", data: "2026-11-10" }, [], []).ok, "cio sem kg");
+const duplicado = Vld.validarLancamento(
+  { animalId: "discreta", tipo: "leite", data: "2026-12-09", kg: "10" },
+  [{ id: "x", animal_id: "discreta", tipo: "pesagem_leite", data: "2026-12-09" }],
+  []
+);
+assert(duplicado.ok && duplicado.duplicado && duplicado.duplicado.id === "x", "duplicado no caderno");
+const caixa = Fila.memoria();
+Fila.enfileirar(caixa, { id: "a", animalId: "discreta", tipo: "leite", data: "2026-12-11", kg: 4 });
+Fila.enfileirar(caixa, { id: "a", animalId: "outra", tipo: "leite", data: "2026-12-11", kg: 9 });
+assert(Fila.contar(caixa) === 1, "fila não duplica o mesmo id");
+Fila.enfileirar(caixa, { animalId: "camponesa", tipo: "peso", data: "2026-12-11", kg: 2 });
+assert(Fila.contar(caixa) === 2, "fila guarda outro lançamento");
+const idFila = Fila.pendentes(caixa).find((item) => item.animalId === "camponesa").id;
+const duplicadoFila = Vld.validarLancamento({ animalId: "camponesa", tipo: "peso", data: "2026-12-11", kg: "3" }, [], Fila.pendentes(caixa));
+assert(duplicadoFila.duplicado && duplicadoFila.duplicado.origem === "fila", "duplicado na fila");
+Fila.retirar(caixa, "a");
+assert(Fila.contar(caixa) === 1 && Fila.pendentes(caixa)[0].id === idFila, "fila tira o que já foi enviado");
 assert(schema.includes("to_jsonb(new) - 'updated_at'") && schema.includes("revoke all on function public.registrar_auditoria()"), "auditoria ignora atualização vazia");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
