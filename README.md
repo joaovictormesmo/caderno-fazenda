@@ -157,3 +157,101 @@ node test/verificar.js
 ```
 
 O teste confere os 10 animais, os pesos, as datas da planilha e os touros confirmados.
+
+## Passo 1: guardar o caderno no Supabase
+
+O site continua igual: ainda abre o `data/animais.json` e a planilha. Este passo só cria o banco e copia o que já existe. Não há login no site ainda.
+
+O Supabase é o banco (Postgres), o login e o lugar das fotos. A página continua estática no GitHub Pages. Nada disso pede um servidor seu nem um passo de build.
+
+### 1. Criar o projeto
+
+1. Entre em [https://supabase.com](https://supabase.com) e abra o painel.
+2. **New project**. Escolha um nome, uma senha do banco e uma região perto de você.
+3. Espere o projeto ficar pronto. A senha do banco fica só no Supabase. Não cole essa senha no site nem neste repositório.
+
+### 2. Criar as tabelas
+
+1. No menu do projeto, abra **SQL Editor**.
+2. **New query**.
+3. Abra o arquivo `supabase/schema.sql` deste repositório, copie o conteúdo inteiro e cole na consulta.
+4. **Run**. Se aparecer “Success”, as tabelas, as regras de leitura e o espaço `fotos` foram criados.
+
+Quem visita o site, sem login, só consegue ler o caderno. A coluna de quem lançou existe no banco e não sai nessa leitura. Gravar, alterar e apagar só funciona para quem estiver na tabela `editores`.
+
+### 3. Cadastrar um editor
+
+1. No menu, abra **Authentication** → **Users**.
+2. **Add user** → **Create new user**. Use o e-mail e uma senha dessa pessoa.
+3. Na lista de usuários, copie o **UID** (é um código longo, com traços).
+4. Volte ao **SQL Editor** e rode, trocando o código pelo UID copiado:
+
+```sql
+insert into public.editores (user_id)
+values ('00000000-0000-0000-0000-000000000000');
+```
+
+O primeiro editor entra por aqui, porque a tabela ainda está vazia. O site ainda não tem tela de login: este cadastro só deixa a migração e os passos seguintes saberem quem pode escrever.
+
+### 4. Onde ficam as duas chaves
+
+1. Abra **Project Settings** (o ícone de engrenagem) → **API Keys** ou **API**.
+2. Copie o **Project URL**. É o `SUPABASE_URL`.
+3. A chave **anon** (também chamada `anon` / `public`) pode ir no site. Ela só lê o que a regra pública deixa ler.
+4. A chave **service_role** lê e grava tudo, ignorando essas regras. Ela serve só para o script de migração, no seu computador.
+
+Não cole a `service_role` no site, no `js/config.js`, no GitHub, nem numa mensagem. Se ela vazar, outra pessoa pode alterar o banco inteiro.
+
+A URL e a chave anon, que é pública, ficam em `js/config.js` e podem ir no Git. A chave service_role continua só no seu computador, na hora de rodar a migração, e nunca entra no site nem no Git.
+
+## Passo 2: entrar e lançar
+
+O caderno passa a ler as views do Supabase. Se o banco não responder, abre o `data/animais.json` e avisa: “Dados podem estar desatualizados”. A planilha do Google não é mais consultada.
+
+No rodapé, **Entrar** pede o e-mail e manda um link mágico. **Sair** aparece depois do login. Só quem está na tabela `editores` vê **Lançar** e, na ficha, o histórico de mudanças: a data e que foi uma conta de editor, sem o nome de quem lançou.
+
+O lançamento pede animal, tipo, data, kg quando for leite ou peso, e touro só na IA. Se já existir o mesmo animal, tipo e data, a página pergunta se substitui. Sem rede, o lançamento fica neste aparelho e aparece como pendente até a conexão voltar.
+
+No Supabase, em **Authentication → URL Configuration**, inclua o endereço em que o site abre (no computador e, se já estiver publicado, o do GitHub Pages). Sem isso o link do e-mail não volta para o caderno.
+
+## Passo 3: usar o caderno
+
+A abertura some sozinha em um segundo. A visão geral mostra, com os cálculos do próprio caderno, os partos previstos, quem está na janela de secagem, a conferência da IA no 21º dia e o leite do rebanho. O que não tiver data aparece como “em aberto”.
+
+O botão **Tema** alterna automático, claro e escuro. O automático segue o celular. No sol, o texto fica escuro sobre o cartão claro. À noite, o fundo escurece.
+
+Sem login, o rodapé diz que é uma visita: dá para ver e baixar a ficha, e não dá para lançar. Depois do link no e-mail, se a conta estiver em `editores`, aparece a faixa **Modo edição**. Aí entram **Lançar**, **Novo animal**, **Editar**, a foto e **Excluir**.
+
+A foto é convertida neste aparelho para WebP, com no máximo 1200 pixels de largura e cerca de 150 KB, e vai para o espaço `fotos`. O controle de enquadramento guarda a posição na ficha. Excluir pede confirmação na própria página.
+
+A barra de ícones continua fixa no alto, no centro. No telefone, o bloco com a hora rola junto com a página. As curvas de lactação continuam nos cartões e na ficha.
+
+### 5. Copiar os dados
+
+Na pasta do projeto, uma vez:
+
+```bash
+npm install
+```
+
+Isso instala só o que o script de cópia precisa (`sharp` e o cliente do Supabase). O site não passa a depender disso.
+
+Para ver o que seria gravado, sem conectar:
+
+```bash
+node scripts/migrar.js --dry-run
+```
+
+O comando lê o `data/animais.json` e a aba Lançamentos da planilha, e imprime a contagem de fazenda, touros, animais, eventos e fotos. Pode rodar de novo: não grava nada.
+
+Quando o resumo estiver certo, no mesmo terminal:
+
+```bash
+export SUPABASE_URL="https://SEU-PROJETO.supabase.co"
+export SUPABASE_SERVICE_ROLE_KEY="cole-a-chave-service-role"
+node scripts/migrar.js
+```
+
+No Windows PowerShell, use `$env:SUPABASE_URL="..."` e `$env:SUPABASE_SERVICE_ROLE_KEY="..."` no lugar do `export`.
+
+O script sobe as fotos de `img/` para o espaço `fotos`, em WebP, com no máximo 1200 pixels de largura e cerca de 150 KB. Rodar de novo atualiza as mesmas linhas e não duplica animais nem eventos. O `data/animais.json` continua no repositório, para o site usar até o próximo passo.

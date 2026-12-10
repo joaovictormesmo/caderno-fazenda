@@ -1,5 +1,6 @@
-(function () {
-  "use strict";
+import * as Api from "./api.js";
+
+"use strict";
 
   var splash = document.getElementById("splash");
   function fecharSplash() {
@@ -14,21 +15,40 @@
       if (splash.parentNode) splash.remove();
     };
     splash.addEventListener("transitionend", retirar);
-    window.setTimeout(retirar, 500);
+    window.setTimeout(retirar, 400);
   }
-  if (splash) {
-    splash.addEventListener("click", fecharSplash);
-    splash.addEventListener("keydown", function (evento) {
-      if (evento.key !== "Enter" && evento.key !== " ") return;
-      evento.preventDefault();
-      fecharSplash();
-    });
-    splash.focus();
+  if (splash) window.setTimeout(fecharSplash, 1000);
+
+  var tema = "auto";
+  try { tema = window.localStorage.getItem("caderno-tema") || "auto"; } catch (erro) { tema = "auto"; }
+  function aplicarTema(modo) {
+    tema = modo === "claro" || modo === "escuro" ? modo : "auto";
+    if (tema === "auto") document.documentElement.removeAttribute("data-tema");
+    else document.documentElement.setAttribute("data-tema", tema);
+    try { window.localStorage.setItem("caderno-tema", tema); } catch (erroTema) { /* o tema fica só nesta visita */ }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    var escuro = tema === "escuro" || (tema === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    if (meta) meta.setAttribute("content", escuro ? "#121614" : "#efe8dc");
+  }
+  aplicarTema(tema);
+  function ciclarTema() {
+    aplicarTema(tema === "auto" ? "claro" : tema === "claro" ? "escuro" : "auto");
+    if (caderno) render();
   }
 
   var C = window.CadernoCalculos;
+  var V = window.CadernoValidacoes;
+  var F = window.CadernoFila;
   var app = document.getElementById("app");
   var caderno = null;
+  var supabase = null;
+  var sessao = null;
+  var editorAtivo = false;
+  var entrarAberto = false;
+  var entrarAviso = "";
+  var salvando = false;
+  var lancamentoUi = { animalId: "", tipo: "", data: "", kg: "", touro: "", aviso: "", duplicado: null };
+  var cadastroUi = { aviso: "", confirmar: false, posicao: 30 };
 
   var ABAS = [
     { id: "vacas", nome: "Vacas leiteiras" },
@@ -86,13 +106,7 @@
   }
 
   function rota() {
-    var bruto = decodeURIComponent((location.hash || "").replace(/^#/, ""));
-    if (!bruto || bruto === "visao") return { tipo: "lista", grupo: "visao" };
-    if (bruto.indexOf("animal/") === 0) {
-      return { tipo: "animal", id: bruto.slice("animal/".length) };
-    }
-    var conhecida = ABAS.some(function (aba) { return aba.id === bruto; });
-    return { tipo: "lista", grupo: conhecida ? bruto : "vacas" };
+    return window.CadernoRotas.rota(location.hash || "");
   }
 
   function contatoHtml(contato) {
@@ -132,7 +146,7 @@
     var alt = "Foto de " + ((registro && registro.nome) || "animal");
     return (
       '<div class="' + classe + '">' +
-      '<img src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy"' + attrPosicao(registro) + ">" +
+      '<img src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy" decoding="async" sizes="(max-width: 720px) 100vw, 320px"' + attrPosicao(registro) + ">" +
       "</div>"
     );
   }
@@ -181,7 +195,7 @@
     return (
       '<a class="cartao" data-animal="' + esc(animal.id) + '" href="#animal/' + encodeURIComponent(animal.id) + '">' +
       '<div class="foto">' + brinco + (srcSegura(animal.foto)
-        ? '<img src="' + esc(srcSegura(animal.foto)) + '" alt="" loading="lazy"' + attrPosicao(animal) + ">"
+        ? '<img src="' + esc(srcSegura(animal.foto)) + '" alt="" loading="lazy" decoding="async" sizes="(max-width: 720px) 100vw, 280px"' + attrPosicao(animal) + ">"
         : iconFoto()) +
       "</div>" +
       '<div class="cartao-corpo">' +
@@ -418,15 +432,8 @@
   }
 
   function htmlEstadoPlanilha() {
-    var info = caderno && caderno.planilha;
-    if (!info) return "";
-    if (info.estado === "ok") {
-      var hora = info.quando ? textoHora(info.quando) : "";
-      return '<p class="nota-planilha" data-testid="estado-planilha">Planilha: ' +
-        info.lidos + (info.lidos === 1 ? " lançamento lido" : " lançamentos lidos") +
-        (hora ? " · atualizado às " + esc(hora) : "") + "</p>";
-    }
-    return '<p class="nota-planilha" data-testid="estado-planilha">Planilha: não foi possível ler. Mostrando o caderno salvo.</p>';
+    if (!caderno || !caderno.aviso) return "";
+    return '<p class="nota-planilha" data-testid="aviso-dados">' + esc(caderno.aviso) + "</p>";
   }
 
   var NOTA_INDICADORES = "Dias pós-parto = hoje − último parto, e continua depois da secagem. A janela ideal vai do 45º ao 81º dia: com 284 dias de gestação, a concepção até o dia 81 fecha 365 dias (1 cria por ano). IEP real só quando há duas datas de parto; senão, IEP previsto = previsão de parto − último parto. Sem prenhez, o previsto fica em branco.";
@@ -1217,6 +1224,7 @@
       '<div class="acoes-ficha">' +
       '<a class="voltar" href="#' + esc(animal.grupo) + '">' + esc(VOLTAR[animal.grupo] || "Voltar") + "</a>" +
       '<button type="button" class="baixar-pdf" data-testid="baixar-pdf" data-baixar-pdf="' + esc(animal.id) + '">Baixar PDF</button>' +
+      (editorAtivo ? '<a class="toque toque-discreto" href="#animal/' + encodeURIComponent(animal.id) + '/editar">Editar</a>' : "") +
       "</div>" +
       '<header class="cabeca-ficha">' +
       htmlFoto(animal, "foto-grande") +
@@ -1243,6 +1251,7 @@
       htmlGrafico(animal) +
       htmlGenealogia(animal, !!C.touroDaGestacao(animal)) +
       obsHtml +
+      htmlAuditoria(animal) +
       "</article>"
     );
   }
@@ -1438,6 +1447,9 @@
 
   function tituloSecao(atual) {
     if (atual.tipo === "animal") return "Ficha";
+    if (atual.tipo === "lancar") return "Lançamento";
+    if (atual.tipo === "novo") return "Novo animal";
+    if (atual.tipo === "editar") return "Editar";
     var item = NAV.filter(function (nav) { return nav.id === atual.grupo; })[0];
     return item ? item.nome : "Visão geral";
   }
@@ -1458,6 +1470,7 @@
   }
 
   function textoSelo(atual, animal) {
+    if (atual.tipo === "lancar") return "";
     if (atual.tipo === "animal" && animal) {
       return C.statusReprodutivo(animal, new Date()) || animal.categoria || "";
     }
@@ -1471,6 +1484,8 @@
   }
 
   function htmlCorpo(atual) {
+    if (atual.tipo === "lancar") return { animal: null, html: htmlLancamento() };
+    if (atual.tipo === "novo" || atual.tipo === "editar") return { animal: null, html: htmlCadastro(atual) };
     if (atual.tipo === "animal") {
       var animal = (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0];
       if (!animal) {
@@ -1486,7 +1501,7 @@
       var cartoes = (caderno.animais || []).map(htmlCartao).join("");
       return {
         animal: null,
-        html: htmlMetricas() + '<h2 class="titulo-lista">Animais</h2><div class="grade">' + cartoes + "</div>",
+        html: window.CadernoHoje.htmlHoje(C, caderno.animais || [], new Date()) + htmlMetricas() + '<h2 class="titulo-lista">Animais</h2><div class="grade">' + cartoes + "</div>",
       };
     }
     return { animal: null, html: htmlLista(atual.grupo) };
@@ -1503,8 +1518,11 @@
     document.title = (corpo.animal ? corpo.animal.nome + " · " : "") + nome + (local ? " · " + local : "");
     var selo = textoSelo(atual, corpo.animal);
     app.classList.remove("carregando");
+    document.body.classList.toggle("modo-edicao", !!editorAtivo);
     app.innerHTML =
-      '<div class="palco"><div class="moldura">' +
+      '<div class="palco">' +
+      (editorAtivo ? '<div class="barra-edicao" data-testid="modo-edicao">Modo edição</div>' : "") +
+      '<div class="moldura">' +
       '<aside class="coluna">' +
       '<p class="relogio" id="relogio" data-testid="relogio">' + esc(textoHora(agora)) + "</p>" +
       '<p class="saudacao" id="saudacao" data-testid="saudacao">' + esc(saudacaoDe(agora)) + "</p>" +
@@ -1522,7 +1540,9 @@
       "</aside>" +
       htmlNavegacao(atual, corpo.animal) +
       '<main class="conteudo entrando" data-pronto="1">' + corpo.html + "</main>" +
+      htmlRodape() +
       "</div></div>";
+    preencherAuditoria();
     var corrente = app.querySelector('.nav-icone a[aria-current="page"]');
     if (corrente && corrente.scrollIntoView) {
       corrente.scrollIntoView({ inline: "center", block: "nearest" });
@@ -1632,6 +1652,412 @@
     document.documentElement.classList.add("js-revelar");
   }
 
+  function armazenamento() {
+    try {
+      var chave = "caderno-teste";
+      window.localStorage.setItem(chave, "1");
+      window.localStorage.removeItem(chave);
+      return window.localStorage;
+    } catch (erro) {
+      return F.memoria();
+    }
+  }
+
+  function textoPendentes() {
+    var n = F.contar(armazenamento());
+    if (!n) return "";
+    return n === 1 ? "1 lançamento pendente" : n + " lançamentos pendentes";
+  }
+
+  function htmlRodape() {
+    var pendente = textoPendentes();
+    var linha = pendente ? '<p class="pendentes" data-testid="fila-pendente">' + esc(pendente) + "</p>" : "";
+    var acoes;
+    if (sessao && editorAtivo) {
+      acoes = '<a class="toque toque-discreto" href="#novo">Novo animal</a>' +
+        '<a class="toque toque-discreto" href="#lancar">Lançar</a>' +
+        '<button type="button" class="toque toque-discreto" data-sair>Sair</button>';
+    } else if (sessao) {
+      acoes = '<button type="button" class="toque toque-discreto" data-sair>Sair</button>';
+    } else {
+      acoes = '<button type="button" class="toque toque-discreto" data-entrar>Entrar</button>';
+    }
+    acoes += '<button type="button" class="toque toque-discreto" data-tema aria-pressed="' + (tema === "auto" ? "false" : "true") + '">' +
+      (tema === "claro" ? "Claro" : tema === "escuro" ? "Escuro" : "Tema") + "</button>";
+    var form = "";
+    if (entrarAberto && !sessao) {
+      form = '<form class="entrar-form" data-form-entrar>' +
+        '<label for="entrar-email">E-mail</label>' +
+        '<input id="entrar-email" class="toque" type="email" autocomplete="email" required>' +
+        '<button type="submit" class="toque">Enviar link</button>' +
+        (entrarAviso ? '<p role="status">' + esc(entrarAviso) + "</p>" : "") +
+        "</form>";
+    }
+    return '<footer class="rodape-caderno">' + linha + form + '<div class="rodape-acoes">' + acoes + "</div></footer>";
+  }
+
+  function htmlAuditoria(animal) {
+    if (!editorAtivo) return "";
+    return '<section class="painel" data-testid="auditoria" data-auditoria="' + esc(animal.id) + '">' +
+      "<h3>Histórico de mudanças</h3><p class=\"nota\">Carregando…</p></section>";
+  }
+
+  function preencherAuditoria() {
+    if (!editorAtivo || !supabase) return;
+    var caixa = document.querySelector("[data-auditoria]");
+    if (!caixa) return;
+    var animalId = caixa.getAttribute("data-auditoria");
+    Api.lerAuditoria(supabase, animalId).then(function (linhas) {
+      if (!caixa.parentNode) return;
+      var lista = (linhas || []).map(function (linha) {
+        var quando = linha.quando
+          ? new Date(linha.quando).toLocaleString("pt-BR", { hourCycle: "h23" })
+          : "";
+        var acao = linha.acao === "insert" ? "inclusão" : linha.acao === "delete" ? "exclusão" : "alteração";
+        return "<li>" + esc(quando) + " · " + esc(acao) + " · conta do editor</li>";
+      }).join("");
+      caixa.innerHTML = "<h3>Histórico de mudanças</h3>" +
+        (lista ? "<ul class=\"historico-mudancas\">" + lista + "</ul>" : '<p class="nota">Nenhuma mudança registrada.</p>');
+    }).catch(function () {
+      if (caixa.parentNode) {
+        caixa.innerHTML = "<h3>Histórico de mudanças</h3><p class=\"nota\">Histórico indisponível.</p>";
+      }
+    });
+  }
+
+  function lerCamposLancamento() {
+    var data = document.querySelector("[data-lancar-data]");
+    var kg = document.querySelector("[data-lancar-kg]");
+    var touro = document.querySelector("[data-lancar-touro]");
+    if (data) lancamentoUi.data = data.value;
+    if (kg) lancamentoUi.kg = kg.value;
+    if (touro) lancamentoUi.touro = touro.value;
+  }
+
+  function proximoMes(animalId) {
+    var maximo = 0;
+    (caderno._eventos || []).forEach(function (evento) {
+      if (evento.animal_id === animalId && evento.tipo === "pesagem_leite" && Number(evento.mes) > maximo) {
+        maximo = Number(evento.mes);
+      }
+    });
+    return maximo + 1;
+  }
+
+  function proximaOrdem(animalId) {
+    var maximo = 0;
+    (caderno._eventos || []).forEach(function (evento) {
+      if (evento.animal_id === animalId && Number(evento.ordem) > maximo) maximo = Number(evento.ordem);
+    });
+    return maximo + 1;
+  }
+
+  function linhaEvento(entrada, existente) {
+    var tipo = V.tipoBanco(entrada.tipo);
+    var mes = null;
+    if (tipo === "pesagem_leite") mes = existente && existente.mes ? existente.mes : proximoMes(entrada.animalId);
+    if (tipo === "pesagem_peso") mes = existente && existente.mes ? existente.mes : 1;
+    var linha = {
+      animal_id: entrada.animalId,
+      tipo: tipo,
+      data: entrada.data,
+      mes: mes,
+      kg: tipo === "pesagem_leite" || tipo === "pesagem_peso" ? entrada.kg : null,
+      touro: tipo === "ia" ? (entrada.touro || null) : null,
+      sexoCria: null,
+      anotacao: null,
+      rotulo: tipo === "parto" ? "Parto" : tipo === "ia" ? "IA" : tipo === "cio" ? "Cio" : null,
+      subtipo: null,
+      fonte: null,
+      ordem: existente && existente.ordem ? existente.ordem : proximaOrdem(entrada.animalId),
+    };
+    linha.id = entrada.substituir && existente && existente.id
+      ? existente.id
+      : window.CadernoAdaptador.idEvento(linha);
+    return linha;
+  }
+
+  function aplicarNoCaderno(entrada, linha) {
+    var animal = (caderno.animais || []).filter(function (item) { return item.id === entrada.animalId; })[0];
+    if (!animal) return;
+    if (!caderno._eventos) caderno._eventos = [];
+    var idx = -1;
+    caderno._eventos.forEach(function (evento, indice) {
+      if (evento.id === linha.id) idx = indice;
+    });
+    if (idx >= 0) caderno._eventos[idx] = linha;
+    else caderno._eventos.push(linha);
+    if (linha.tipo === "pesagem_leite") {
+      if (!animal.leite) animal.leite = { dataParto: null, pesagens: [] };
+      var achou = false;
+      animal.leite.pesagens.forEach(function (pesagem) {
+        if (pesagem.data === linha.data) {
+          pesagem.kgDia = Number(linha.kg);
+          achou = true;
+        }
+      });
+      if (!achou) {
+        animal.leite.pesagens.push({ mes: linha.mes, kgDia: Number(linha.kg), data: linha.data });
+      }
+    } else if (linha.tipo === "pesagem_peso") {
+      if (!animal.dataPesagem || linha.data >= animal.dataPesagem) {
+        animal.pesoKg = Number(linha.kg);
+        animal.dataPesagem = linha.data;
+      }
+    } else if (linha.tipo === "parto" || linha.tipo === "ia" || linha.tipo === "cio") {
+      if (!animal.historico) animal.historico = [];
+      var historico = animal.historico.filter(function (item) {
+        return !(item.tipo === linha.tipo && item.data === linha.data);
+      });
+      var item = { tipo: linha.tipo, data: linha.data, rotulo: linha.rotulo || "" };
+      if (linha.touro) item.touro = linha.touro;
+      historico.push(item);
+      animal.historico = historico;
+      if (linha.tipo === "parto" && animal.leite && !animal.leite.dataParto) animal.leite.dataParto = linha.data;
+    }
+  }
+
+  function htmlLancamento() {
+    if (editorAtivo && !lancamentoUi.data) lancamentoUi.data = V.dataHoje(new Date());
+    return window.CadernoLancamento.htmlLancamento({
+      editor: editorAtivo,
+      animais: (caderno && caderno.animais) || [],
+      ui: lancamentoUi,
+      pendente: textoPendentes(),
+    });
+  }
+
+  function htmlCadastro(atual) {
+    if (!editorAtivo) {
+      return '<section class="lancamento" data-testid="cadastro-animal"><h2>Cadastro</h2><p>Entre para editar.</p></section>';
+    }
+    var animal = atual.tipo === "editar"
+      ? (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0]
+      : null;
+    if (atual.tipo === "editar" && !animal) {
+      return painelVazio("Animal não encontrado", "Esse identificador não está no caderno.");
+    }
+    var posicao = 30;
+    var casa = animal && /([0-9.]+)\s*%/.exec(animal.fotoPosicao || "");
+    if (casa) posicao = Number(casa[1]);
+    return window.CadernoCadastro.htmlFormulario(animal, {
+      aviso: cadastroUi.aviso,
+      confirmar: cadastroUi.confirmar,
+      posicao: posicao,
+    });
+  }
+
+  function eventoExistente(animalId, tipoBanco, data) {
+    return (caderno._eventos || []).filter(function (evento) {
+      return evento.animal_id === animalId && evento.tipo === tipoBanco && evento.data === data;
+    })[0] || null;
+  }
+
+  function limparLancamento(aviso) {
+    lancamentoUi.animalId = "";
+    lancamentoUi.tipo = "";
+    lancamentoUi.kg = "";
+    lancamentoUi.touro = "";
+    lancamentoUi.data = V.dataHoje(new Date());
+    lancamentoUi.duplicado = null;
+    lancamentoUi.aviso = aviso;
+  }
+
+  function salvarLancamento(substituir) {
+    if (salvando || !editorAtivo) return;
+    lerCamposLancamento();
+    var entrada = {
+      animalId: lancamentoUi.animalId,
+      tipo: lancamentoUi.tipo,
+      data: lancamentoUi.data,
+      kg: lancamentoUi.kg,
+      touro: lancamentoUi.touro,
+    };
+    var fila = F.pendentes(armazenamento());
+    var resultado = V.validarLancamento(entrada, caderno._eventos || [], fila);
+    if (!resultado.ok) {
+      lancamentoUi.aviso = resultado.mensagens.join(" ");
+      lancamentoUi.duplicado = null;
+      render();
+      return;
+    }
+    if (resultado.duplicado && !substituir) {
+      lancamentoUi.duplicado = resultado.duplicado;
+      lancamentoUi.aviso = "";
+      render();
+      return;
+    }
+    entrada.kg = resultado.kg;
+    entrada.substituir = substituir === true;
+    var guardados = armazenamento();
+    F.pendentes(guardados).forEach(function (item) {
+      if (item.animalId === entrada.animalId && item.tipo === entrada.tipo && item.data === entrada.data) {
+        F.retirar(guardados, item.id);
+      }
+    });
+    var existente = eventoExistente(entrada.animalId, resultado.tipoBanco, entrada.data);
+    var linha = linhaEvento(entrada, existente);
+    salvando = true;
+    var enviar = !navigator.onLine
+      ? Promise.reject(new Error("offline"))
+      : Api.gravarEvento(supabase, linha, substituir && existente ? existente.id : "");
+    enviar.then(function () {
+      aplicarNoCaderno(entrada, linha);
+      salvando = false;
+      limparLancamento("Salvo. Pode lançar o próximo.");
+      render();
+    }).catch(function () {
+      F.enfileirar(armazenamento(), {
+        animalId: entrada.animalId,
+        tipo: entrada.tipo,
+        data: entrada.data,
+        kg: entrada.kg,
+        touro: entrada.touro,
+        substituir: substituir === true,
+        existenteId: existente ? existente.id : "",
+      });
+      salvando = false;
+      limparLancamento("Guardado neste aparelho. Será enviado quando a conexão voltar.");
+      render();
+    });
+  }
+
+  function salvarAnimalForm(form) {
+    if (!editorAtivo || !supabase) return;
+    var linha = window.CadernoCadastro.lerFormulario(form);
+    var novo = form.getAttribute("data-novo") === "1";
+    if (!linha.nome || !linha.id) {
+      cadastroUi.aviso = "Informe o nome.";
+      render();
+      return;
+    }
+    if (novo && (caderno.animais || []).some(function (animal) { return animal.id === linha.id; })) {
+      cadastroUi.aviso = "Já existe um animal com esse identificador.";
+      render();
+      return;
+    }
+    if (!navigator.onLine) {
+      cadastroUi.aviso = "Sem conexão. O animal não foi salvo.";
+      render();
+      return;
+    }
+    Api.salvarAnimal(supabase, linha, novo).then(function () {
+      if (novo) {
+        caderno.animais.push({
+          id: linha.id,
+          nome: linha.nome,
+          numero: linha.numero,
+          grupo: linha.grupo,
+          categoria: linha.categoria,
+          raca: linha.raca,
+          dataCadastro: linha.dataCadastro,
+          dataIA: linha.dataIA,
+          gestacaoAtual: linha.gestacaoAtual,
+          ordemCria: linha.ordemCria,
+          observacoes: linha.observacoes,
+          pesoKg: null,
+          dataPesagem: null,
+          leite: null,
+          historico: [],
+          genealogia: { touro: "", mae: "", avoMaterno: "", avoMaterna: "" },
+          foto: "",
+        });
+      } else {
+        var animal = (caderno.animais || []).filter(function (item) { return item.id === linha.id; })[0];
+        if (animal) {
+          animal.nome = linha.nome;
+          animal.numero = linha.numero;
+          animal.grupo = linha.grupo;
+          animal.categoria = linha.categoria;
+          animal.raca = linha.raca;
+          animal.dataCadastro = linha.dataCadastro;
+          animal.dataIA = linha.dataIA;
+          animal.gestacaoAtual = linha.gestacaoAtual;
+          animal.ordemCria = linha.ordemCria;
+          animal.observacoes = linha.observacoes;
+        }
+      }
+      cadastroUi.aviso = "";
+      cadastroUi.confirmar = false;
+      location.hash = "animal/" + encodeURIComponent(linha.id);
+    }).catch(function () {
+      cadastroUi.aviso = "Não foi possível salvar.";
+      render();
+    });
+  }
+
+  function excluirAnimalAtual() {
+    var atual = rota();
+    if (!editorAtivo || !supabase || atual.tipo !== "editar") return;
+    if (!navigator.onLine) {
+      cadastroUi.aviso = "Sem conexão. O animal não foi excluído.";
+      render();
+      return;
+    }
+    Api.excluirAnimal(supabase, atual.id).then(function () {
+      caderno.animais = (caderno.animais || []).filter(function (animal) { return animal.id !== atual.id; });
+      cadastroUi.confirmar = false;
+      location.hash = "visao";
+    }).catch(function () {
+      cadastroUi.aviso = "Não foi possível excluir.";
+      render();
+    });
+  }
+
+  function enviarFotoAtual() {
+    var atual = rota();
+    var input = document.querySelector("[data-foto-arquivo]");
+    var posicao = document.querySelector("[data-foto-posicao]");
+    var arquivo = input && input.files && input.files[0];
+    if (!editorAtivo || !supabase || !arquivo || atual.tipo !== "editar") return;
+    if (!navigator.onLine) {
+      cadastroUi.aviso = "Sem conexão. A foto não foi enviada.";
+      render();
+      return;
+    }
+    var animal = (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0];
+    if (!animal) return;
+    var percentual = posicao ? posicao.value : 30;
+    window.CadernoFoto.arquivoParaWebp(arquivo, percentual).then(function (blob) {
+      var caminho = "animais/" + animal.id + ".webp";
+      return Api.enviarFoto(supabase, caminho, blob).then(function () {
+        var base = (window.CADERNO_CONFIG.SUPABASE_URL || "").replace(/\/$/, "");
+        var url = base + "/storage/v1/object/public/fotos/" + caminho;
+        var fotoPosicao = window.CadernoFoto.posicaoCss(percentual);
+        return Api.salvarAnimal(supabase, { id: animal.id, foto: url, fotoPosicao: fotoPosicao }, false).then(function () {
+          animal.foto = url;
+          animal.fotoPosicao = fotoPosicao;
+          cadastroUi.aviso = "Foto salva.";
+          render();
+        });
+      });
+    }).catch(function () {
+      cadastroUi.aviso = "Não foi possível enviar a foto.";
+      render();
+    });
+  }
+
+  function enviarPendentes() {
+    if (!supabase || !editorAtivo || !navigator.onLine) return Promise.resolve();
+    var itens = F.pendentes(armazenamento());
+    var cadeia = Promise.resolve();
+    itens.forEach(function (item) {
+      cadeia = cadeia.then(function () {
+        var tipo = V.tipoBanco(item.tipo);
+        var existente = item.substituir ? eventoExistente(item.animalId, tipo, item.data) : null;
+        if (!existente && item.existenteId) existente = { id: item.existenteId };
+        var linha = linhaEvento(item, existente);
+        return Api.gravarEvento(supabase, linha, item.substituir ? item.existenteId : "").then(function () {
+          aplicarNoCaderno(item, linha);
+          F.retirar(armazenamento(), item.id);
+        });
+      });
+    });
+    return cadeia.then(function () {
+      if (caderno && rota().tipo !== "lancar") render();
+    }).catch(function () {});
+  }
+
   function iniciar(dados) {
     caderno = dados;
     window.addEventListener("hashchange", function () {
@@ -1646,6 +2072,71 @@
       }
     });
     document.addEventListener("click", function (evento) {
+      var alvo = evento.target.closest ? evento.target : null;
+      if (alvo && alvo.closest && (alvo.closest("[data-lancar-animal]") || alvo.closest("[data-lancar-tipo]") || alvo.closest("[data-salvar]") || alvo.closest("[data-substituir]"))) {
+        lerCamposLancamento();
+      }
+      var animalBtn = alvo && alvo.closest ? alvo.closest("[data-lancar-animal]") : null;
+      if (animalBtn) {
+        lancamentoUi.animalId = animalBtn.getAttribute("data-lancar-animal");
+        lancamentoUi.aviso = "";
+        lancamentoUi.duplicado = null;
+        render();
+        return;
+      }
+      var tipoBtn = alvo && alvo.closest ? alvo.closest("[data-lancar-tipo]") : null;
+      if (tipoBtn) {
+        lancamentoUi.tipo = tipoBtn.getAttribute("data-lancar-tipo");
+        lancamentoUi.aviso = "";
+        lancamentoUi.duplicado = null;
+        render();
+        return;
+      }
+      if (alvo && alvo.closest && alvo.closest("[data-salvar]")) {
+        salvarLancamento(false);
+        return;
+      }
+      if (alvo && alvo.closest && alvo.closest("[data-substituir]")) {
+        salvarLancamento(true);
+        return;
+      }
+      if (alvo && alvo.closest && alvo.closest("[data-cancelar-duplicado]")) {
+        lancamentoUi.duplicado = null;
+        render();
+        return;
+      }
+      if (alvo && alvo.closest && alvo.closest("[data-entrar]")) {
+        entrarAberto = !entrarAberto;
+        entrarAviso = "";
+        render();
+        return;
+      }
+      if (alvo && alvo.closest && alvo.closest("[data-sair]")) {
+        if (supabase) Api.sair(supabase);
+        return;
+      }
+      if (alvo && alvo.closest && alvo.closest("[data-tema]")) {
+        ciclarTema();
+        return;
+      }
+      if (alvo && alvo.closest && alvo.closest("[data-pedir-excluir]")) {
+        cadastroUi.confirmar = true;
+        render();
+        return;
+      }
+      if (alvo && alvo.closest && alvo.closest("[data-cancelar-excluir]")) {
+        cadastroUi.confirmar = false;
+        render();
+        return;
+      }
+      if (alvo && alvo.closest && alvo.closest("[data-confirmar-excluir]")) {
+        excluirAnimalAtual();
+        return;
+      }
+      if (alvo && alvo.closest && alvo.closest("[data-enviar-foto]")) {
+        enviarFotoAtual();
+        return;
+      }
       var pdfBotao = evento.target.closest ? evento.target.closest("[data-baixar-pdf]") : null;
       if (pdfBotao) {
         evento.preventDefault();
@@ -1665,47 +2156,86 @@
         if (novo) novo.classList.add("revelar", "visivel");
       }
     });
+    document.addEventListener("submit", function (evento) {
+      var formAnimal = evento.target && evento.target.closest ? evento.target.closest("[data-form-animal]") : null;
+      if (formAnimal) {
+        evento.preventDefault();
+        salvarAnimalForm(formAnimal);
+        return;
+      }
+      var form = evento.target && evento.target.closest ? evento.target.closest("[data-form-entrar]") : null;
+      if (!form) return;
+      evento.preventDefault();
+      var campo = form.querySelector("input");
+      var email = campo ? campo.value.trim() : "";
+      if (!email || !supabase) {
+        entrarAviso = "Não foi possível enviar o link agora.";
+        render();
+        return;
+      }
+      entrarAviso = "Enviando…";
+      render();
+      Api.enviarLink(supabase, email, location.origin + location.pathname).then(function () {
+        entrarAviso = "Link enviado. Abra o e-mail neste aparelho.";
+        render();
+      }).catch(function () {
+        entrarAviso = "Não foi possível enviar o link.";
+        render();
+      });
+    });
+    window.addEventListener("online", function () { enviarPendentes(); });
     render();
     atualizarRelogio();
     window.setInterval(atualizarRelogio, 1000);
+    if (editorAtivo) enviarPendentes();
   }
 
-  var URL_LANCAMENTOS = "https://docs.google.com/spreadsheets/d/14hqpoQ9RzOnXZsyOqts3vtstP7asGeHsGT99L6MEMGE/gviz/tq?tqx=out:csv&sheet=Lan%C3%A7amentos";
-
-  fetch("data/animais.json", { cache: "no-store" })
-    .then(function (resposta) {
-      if (!resposta.ok) throw new Error("falha ao ler o caderno");
-      return resposta.json();
-    })
-    .then(function (dados) {
-      var urlPlanilha = URL_LANCAMENTOS + "&t=" + Date.now();
-      return fetch(urlPlanilha, { cache: "no-store", mode: "cors" })
-        .then(function (resposta) {
-          if (!resposta.ok) {
-            dados.planilha = { estado: "erro", quando: new Date() };
-            return dados;
-          }
-          return resposta.text().then(function (csv) {
-            try {
-              var mesclado = C.mesclarLancamentos(dados, csv);
-              mesclado.planilha.quando = new Date();
-              return mesclado;
-            } catch (erro) {
-              dados.planilha = { estado: "erro", quando: new Date() };
-              return dados;
-            }
-          });
-        })
-        .catch(function () {
-          dados.planilha = { estado: "erro", quando: new Date() };
+  function abrirCaderno() {
+    var cfg = window.CADERNO_CONFIG || {};
+    var pronto = Promise.resolve();
+    if (cfg.SUPABASE_URL && cfg.ANON_KEY) {
+      try {
+        supabase = Api.criarCliente(cfg.SUPABASE_URL, cfg.ANON_KEY);
+      } catch (erro) {
+        supabase = null;
+      }
+    }
+    if (!supabase) {
+      pronto = Api.carregarJson(window.CadernoAdaptador);
+    } else {
+      pronto = supabase.auth.getSession().catch(function () {
+        return { data: {} };
+      }).then(function (resultado) {
+        sessao = resultado.data && resultado.data.session ? resultado.data.session : null;
+        return Api.carregarCaderno(supabase, window.CadernoAdaptador);
+      }).then(function (dados) {
+        if (!sessao) return dados;
+        return Api.souEditor(supabase).then(function (sim) {
+          editorAtivo = sim;
           return dados;
         });
-    })
-    .then(iniciar)
-    .catch(function () {
+      });
+      supabase.auth.onAuthStateChange(function (_evento, nova) {
+        sessao = nova;
+        if (!sessao) {
+          editorAtivo = false;
+          entrarAberto = false;
+          if (caderno) render();
+          return;
+        }
+        Api.souEditor(supabase).then(function (sim) {
+          editorAtivo = sim;
+          if (caderno) render();
+          if (sim) enviarPendentes();
+        });
+      });
+    }
+    pronto.then(iniciar).catch(function () {
       app.classList.remove("carregando");
       app.innerHTML =
         '<p class="erro-carga">Não foi possível abrir <code>data/animais.json</code>. ' +
         "Na pasta do site, use um servidor local, por exemplo <code>python3 -m http.server</code>.</p>";
     });
-})();
+  }
+
+  abrirCaderno();

@@ -10,18 +10,23 @@
   <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
-  <div id="splash" class="splash" role="button" tabindex="0">
-    <div class="splash-miolo">
-      <p class="splash-titulo">Rebanho Santa Terezinha</p>
-      <p class="splash-acao splash-desktop">Clique para abrir</p>
-      <p class="splash-acao splash-touch">Toque para entrar</p>
-    </div>
+  <div id="splash" class="splash" aria-hidden="true">
+    <p class="splash-titulo">Rebanho Santa Terezinha</p>
   </div>
   <div id="app" class="carregando">Carregando o caderno…</div>
   <noscript>
     <p>Este caderno precisa de JavaScript para mostrar os animais e calcular os dias até o parto.</p>
   </noscript>
+  <script src="js/config.js"></script>
   <script src="js/calculos.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/adaptador.js"></script>
+  <script src="js/editor/validacoes.js"></script>
+  <script src="js/editor/fila.js"></script>
+  <script src="js/editor/foto.js"></script>
+  <script src="js/editor/cadastro.js"></script>
+  <script src="js/editor/lancamento.js"></script>
+  <script src="js/rotas.js"></script>
+  <script src="js/render/hoje.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

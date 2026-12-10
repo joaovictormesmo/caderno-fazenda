@@ -1,0 +1,13 @@
+{
+  "name": "caderno-fazenda",
+  "private": true,
+  "description": "Ferramenta local para copiar o caderno ao Supabase. O site não usa este pacote.",
+  "scripts": {
+    "migrar": "node scripts/migrar.js",
+    "test": "node test/verificar.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.86.0",
+    "sharp": "^0.34.5"
+  }
+}
