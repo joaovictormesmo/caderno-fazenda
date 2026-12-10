@@ -441,6 +441,7 @@ const vistaEventos = schema.slice(schema.indexOf("view public.caderno_eventos"),
 assert(schema.includes("enable row level security") && schema.includes("editores") && schema.includes("fotos"), "schema com rls, editores e fotos");
 assert(schema.includes("lancado_por") && !vistaEventos.includes("lancado_por") && !vistaEventos.includes("updated_by"), "quem lançou fora da leitura pública");
 assert(!/senha|password|banco/i.test(schema), "schema sem segredo financeiro");
+assert(schema.includes("to_jsonb(new) - 'updated_at'") && schema.includes("revoke all on function public.registrar_auditoria()"), "auditoria ignora atualização vazia");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
 process.exit(falhas ? 1 : 0);
