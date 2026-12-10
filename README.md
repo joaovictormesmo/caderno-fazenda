@@ -214,6 +214,18 @@ O lançamento pede animal, tipo, data, kg quando for leite ou peso, e touro só 
 
 No Supabase, em **Authentication → URL Configuration**, inclua o endereço em que o site abre (no computador e, se já estiver publicado, o do GitHub Pages). Sem isso o link do e-mail não volta para o caderno.
 
+## Passo 3: usar o caderno
+
+A abertura some sozinha em um segundo. A visão geral mostra, com os cálculos do próprio caderno, os partos previstos, quem está na janela de secagem, a conferência da IA no 21º dia e o leite do rebanho. O que não tiver data aparece como “em aberto”.
+
+O botão **Tema** alterna automático, claro e escuro. O automático segue o celular. No sol, o texto fica escuro sobre o cartão claro. À noite, o fundo escurece.
+
+Sem login, o rodapé diz que é uma visita: dá para ver e baixar a ficha, e não dá para lançar. Depois do link no e-mail, se a conta estiver em `editores`, aparece a faixa **Modo edição**. Aí entram **Lançar**, **Novo animal**, **Editar**, a foto e **Excluir**.
+
+A foto é convertida neste aparelho para WebP, com no máximo 1200 pixels de largura e cerca de 150 KB, e vai para o espaço `fotos`. O controle de enquadramento guarda a posição na ficha. Excluir pede confirmação na própria página.
+
+A barra de ícones continua fixa no alto, no centro. No telefone, o bloco com a hora rola junto com a página. As curvas de lactação continuam nos cartões e na ficha.
+
 ### 5. Copiar os dados
 
 Na pasta do projeto, uma vez:

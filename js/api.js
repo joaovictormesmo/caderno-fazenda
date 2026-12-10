@@ -74,6 +74,32 @@ export async function gravarEvento(cliente, linha, idAntigo) {
   if (resultado.error) throw resultado.error;
 }
 
+export async function salvarAnimal(cliente, linha, novo) {
+  if (novo) {
+    var criou = await cliente.from("animais").insert(linha);
+    if (criou.error) throw criou.error;
+    return;
+  }
+  var id = linha.id;
+  var resto = Object.assign({}, linha);
+  delete resto.id;
+  var atualizou = await cliente.from("animais").update(resto).eq("id", id);
+  if (atualizou.error) throw atualizou.error;
+}
+
+export async function excluirAnimal(cliente, id) {
+  var resultado = await cliente.from("animais").delete().eq("id", id);
+  if (resultado.error) throw resultado.error;
+}
+
+export async function enviarFoto(cliente, caminho, blob) {
+  var resultado = await cliente.storage.from("fotos").upload(caminho, blob, {
+    contentType: "image/webp",
+    upsert: true,
+  });
+  if (resultado.error) throw resultado.error;
+}
+
 export async function lerAuditoria(cliente, animalId) {
   var doAnimal = await cliente.from("auditoria").select("registro_id, acao, quando, quem").eq("registro_id", animalId);
   var dosEventos = await cliente.from("auditoria").select("registro_id, acao, quando, quem").like("registro_id", animalId + "|%");
