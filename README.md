@@ -218,7 +218,7 @@ No Supabase, em **Authentication → URL Configuration**, inclua o endereço em 
 
 A abertura some sozinha em um segundo. A visão geral mostra, com os cálculos do próprio caderno, os partos previstos, quem está na janela de secagem, a conferência da IA no 21º dia e o leite do rebanho. O que não tiver data aparece como “em aberto”.
 
-O botão **Tema** alterna automático, claro e escuro. O automático segue o celular. No sol, o texto fica escuro sobre o cartão claro. À noite, o fundo escurece.
+O caderno fica sempre claro, no computador e no telefone. O texto escuro sobre o cartão claro é para ler no sol.
 
 Sem login, o rodapé diz que é uma visita: dá para ver e baixar a ficha, e não dá para lançar. Depois do link no e-mail, se a conta estiver em `editores`, aparece a faixa **Modo edição**. Aí entram **Lançar**, **Novo animal**, **Editar**, a foto e **Excluir**.
 

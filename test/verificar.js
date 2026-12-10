@@ -310,6 +310,8 @@ assert(html.includes('src="js/app.js"'), "js relativo");
 assert(api.includes('fetch("data/animais.json"'), "json relativo");
 assert(!/src=["']\//.test(app) && !/href=["']\//.test(css), "sem raiz absoluta no js/css");
 assert(html.includes('lang="pt-BR"'), "idioma");
+assert(html.includes('name="color-scheme" content="light"') && css.includes("color-scheme: light"), "só claro");
+assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");
 assert(html.includes('id="splash"') && html.includes("Rebanho Santa Terezinha") && !html.includes("Clique para abrir"), "abertura automática");
 assert(app.includes("fecharSplash") && app.includes("setTimeout(fecharSplash, 1000)"), "abertura some em um segundo");
 assert(css.includes("pointer: coarse") && css.includes("fundo-pasto.jpg") && css.includes("pulso-splash"), "estilo da abertura");
