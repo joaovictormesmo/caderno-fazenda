@@ -4,7 +4,7 @@
   "description": "Ferramenta local para copiar o caderno ao Supabase. O site não usa este pacote.",
   "scripts": {
     "migrar": "node scripts/migrar.js",
-    "test": "node test/verificar.js"
+    "test": "node test/verificar.js && node test/etapa0.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.86.0",

@@ -834,6 +834,11 @@ import * as Api from "./api.js";
         campoDado("Dias até o parto", String(datas.dias), true) +
         "</dl>" +
         '<p class="nota">Cálculo do caderno, feito neste aparelho: retorno em 21 dias, parto em IA + 284 dias, secagem 64 dias antes do parto. Os dias até o parto usam a data de hoje.</p>';
+    } else if (status === "Parto realizado") {
+      miolo +=
+        '<p class="nota">Parto registrado depois da última IA. A próxima previsão aparece quando uma nova IA for lançada.</p>' +
+        '<dl class="dados">' + campoDado("Status", status, true) +
+        campoDado("Última IA", C.formatarData(animal.dataIA), true) + "</dl>";
     } else if (status === "Vazia") {
       miolo +=
         '<div class="aviso-vazia" data-testid="sem-previsao">' +
@@ -1758,6 +1763,17 @@ import * as Api from "./api.js";
     return linha;
   }
 
+  function gravarLancamento(linha, idAntigo) {
+    return Api.gravarEvento(supabase, linha, idAntigo).then(function () {
+      var animal = (caderno.animais || []).filter(function (item) { return item.id === linha.animal_id; })[0];
+      var mudanca = C.atualizacaoPorIA(animal, linha);
+      if (!mudanca) return null;
+      return Api.salvarAnimal(supabase, Object.assign({ id: animal.id }, mudanca), false).then(function () {
+        Object.assign(animal, mudanca);
+      });
+    });
+  }
+
   function aplicarNoCaderno(entrada, linha) {
     var animal = (caderno.animais || []).filter(function (item) { return item.id === entrada.animalId; })[0];
     if (!animal) return;
@@ -1794,7 +1810,7 @@ import * as Api from "./api.js";
       if (linha.touro) item.touro = linha.touro;
       historico.push(item);
       animal.historico = historico;
-      if (linha.tipo === "parto" && animal.leite && !animal.leite.dataParto) animal.leite.dataParto = linha.data;
+      if (linha.tipo === "parto" && animal.leite && (!animal.leite.dataParto || linha.data > animal.leite.dataParto)) animal.leite.dataParto = linha.data;
     }
   }
 
@@ -1881,7 +1897,7 @@ import * as Api from "./api.js";
     salvando = true;
     var enviar = !navigator.onLine
       ? Promise.reject(new Error("offline"))
-      : Api.gravarEvento(supabase, linha, substituir && existente ? existente.id : "");
+      : gravarLancamento(linha, substituir && existente ? existente.id : "");
     enviar.then(function () {
       aplicarNoCaderno(entrada, linha);
       salvando = false;
@@ -2028,7 +2044,7 @@ import * as Api from "./api.js";
         var existente = item.substituir ? eventoExistente(item.animalId, tipo, item.data) : null;
         if (!existente && item.existenteId) existente = { id: item.existenteId };
         var linha = linhaEvento(item, existente);
-        return Api.gravarEvento(supabase, linha, item.substituir ? item.existenteId : "").then(function () {
+        return gravarLancamento(linha, item.substituir ? item.existenteId : "").then(function () {
           aplicarNoCaderno(item, linha);
           F.retirar(armazenamento(), item.id);
         });
