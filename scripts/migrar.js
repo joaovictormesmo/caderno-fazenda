@@ -202,7 +202,7 @@ async function lerPlanilha() {
 async function gravar(supabase, tabela, linhas) {
   if (!linhas || (Array.isArray(linhas) && !linhas.length)) return;
   var carga = Array.isArray(linhas) ? linhas : [linhas];
-  var resultado = await supabase.from(tabela).upsert(carga, { onConflict: "id" });
+  var resultado = await supabase.from(tabela).upsert(carga, { onConflict: "id", ignoreDuplicates: true });
   if (resultado.error) throw new Error(tabela + ": " + resultado.error.message);
 }
 
@@ -210,7 +210,7 @@ async function executar(opcoes) {
   var raiz = opcoes.raiz;
   var seco = opcoes.dryRun;
   var caderno = JSON.parse(fs.readFileSync(path.join(raiz, "data/animais.json"), "utf8"));
-  var csv = await lerPlanilha();
+  var csv = opcoes.csv != null ? opcoes.csv : await lerPlanilha();
   var preparado = prepararCaderno(caderno, csv);
   var linhas = adaptador.cadernoParaLinhas(preparado);
   var fotos = listarFotos(raiz);
@@ -222,11 +222,15 @@ async function executar(opcoes) {
   }
   var url = process.env.SUPABASE_URL;
   var chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !chave) {
+  if (!opcoes.cliente && (!url || !chave)) {
     throw new Error("Defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY no ambiente. Essa chave não entra no site.");
   }
-  var { createClient } = require("@supabase/supabase-js");
-  var supabase = createClient(url, chave, { auth: { persistSession: false, autoRefreshToken: false } });
+  var supabase = opcoes.cliente || require("@supabase/supabase-js").createClient(url, chave, { auth: { persistSession: false, autoRefreshToken: false } });
+  var atuais = await supabase.from("animais").select("id").limit(1);
+  if (atuais.error) throw new Error("animais: " + atuais.error.message);
+  if (atuais.data.length && !opcoes.completar) {
+    throw new Error("O banco já tem animais; nada foi enviado. Para inserir só o que falta, use --completar. Atenção: isso recria o que foi excluído pelo app e ainda está no JSON ou na planilha.");
+  }
   var mapa = {};
   for (var i = 0; i < fotos.length; i += 1) {
     var arquivo = fotos[i];
@@ -234,26 +238,17 @@ async function executar(opcoes) {
     var corpo = await paraWebp(arquivo);
     var envio = await supabase.storage.from("fotos").upload(destino, corpo, {
       contentType: "image/webp",
-      upsert: true,
+      upsert: false,
     });
-    if (envio.error) throw new Error("foto " + destino + ": " + envio.error.message);
+    if (envio.error && !/already exists|duplicate/i.test(envio.error.message)) throw new Error("foto " + destino + ": " + envio.error.message);
     var relativo = path.relative(raiz, arquivo).split(path.sep).join("/");
-    mapa[relativo] = url.replace(/\/$/, "") + "/storage/v1/object/public/fotos/" + destino;
+    mapa[relativo] = (url || "").replace(/\/$/, "") + "/storage/v1/object/public/fotos/" + destino;
   }
   linhas = trocarValor(linhas, mapa);
   await gravar(supabase, "fazenda", linhas.fazenda);
   await gravar(supabase, "touros", linhas.touros);
   await gravar(supabase, "animais", linhas.animais);
   await gravar(supabase, "eventos", linhas.eventos);
-  var existentes = await supabase.from("eventos").select("id");
-  if (existentes.error) throw new Error("eventos: " + existentes.error.message);
-  var ficar = {};
-  linhas.eventos.forEach(function (evento) { ficar[evento.id] = true; });
-  var sobra = (existentes.data || []).map(function (linha) { return linha.id; }).filter(function (id) { return !ficar[id]; });
-  if (sobra.length) {
-    var apagou = await supabase.from("eventos").delete().in("id", sobra);
-    if (apagou.error) throw new Error("eventos: " + apagou.error.message);
-  }
   console.log("Migração gravada.");
   return resumo;
 }
@@ -271,6 +266,7 @@ if (require.main === module) {
   executar({
     raiz: path.join(__dirname, ".."),
     dryRun: process.argv.indexOf("--dry-run") !== -1,
+    completar: process.argv.indexOf("--completar") !== -1,
   }).catch(function (erro) {
     console.error(erro && erro.message ? erro.message : erro);
     process.exit(1);

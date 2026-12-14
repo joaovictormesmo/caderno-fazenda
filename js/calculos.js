@@ -60,10 +60,18 @@
 
   // gestacaoAtual === false cancela a previsão mesmo que exista data de IA
   // (caso da Receita, que absorveu o feto).
+  // Parto registrado depois da IA encerra aquela gestação.
+  function partoDepoisDaIa(animal) {
+    if (!animal || !animal.dataIA) return false;
+    var partos = datasDeParto(animal);
+    return partos.length > 0 && partos[partos.length - 1] > animal.dataIA;
+  }
+
   function emGestacao(animal) {
     if (!animal || !animal.dataIA) return false;
     if (animal.gestacaoAtual === false) return false;
     if (categoriaVazia(animal)) return false;
+    if (partoDepoisDaIa(animal)) return false;
     if (animal.gestacaoAtual === true) return true;
     return /prenhe/i.test(animal.categoria || "");
   }
@@ -88,6 +96,7 @@
 
   function statusReprodutivo(animal, hoje) {
     if (!animal || !animal.dataIA) return "";
+    if (partoDepoisDaIa(animal)) return "Parto realizado";
     if (!emGestacao(animal)) {
       if (categoriaVazia(animal) || animal.gestacaoAtual === false) return "Vazia";
       return "";
@@ -233,12 +242,20 @@
   }
 
   function dataUltimoParto(animal) {
-    if (animal && animal.leite && animal.leite.dataParto) return animal.leite.dataParto;
-    var historico = (animal && animal.historico) || [];
-    for (var i = 0; i < historico.length; i += 1) {
-      if (historico[i].tipo === "parto" && historico[i].data) return historico[i].data;
-    }
-    return null;
+    var partos = datasDeParto(animal);
+    return partos.length ? partos[partos.length - 1] : null;
+  }
+
+  // IA mais nova que a do cadastro passa a valer para a previsão de parto.
+  // Devolve só os campos a gravar no animal, ou null.
+  function atualizacaoPorIA(animal, evento) {
+    if (!animal || !evento || evento.tipo !== "ia" || !evento.data) return null;
+    var parto = dataUltimoParto(animal);
+    if (parto && evento.data < parto) return null;
+    if (animal.dataIA && evento.data <= animal.dataIA) return null;
+    var mudanca = { dataIA: evento.data, gestacaoAtual: true };
+    if (categoriaVazia(animal)) mudanca.categoria = animal.categoria.replace(/vazia/i, "inseminada");
+    return mudanca;
   }
 
   function diasEmLactacao(animal, hoje) {
@@ -598,6 +615,7 @@
     touroDaGestacao: touroDaGestacao,
     resumoLeite: resumoLeite,
     dataUltimoParto: dataUltimoParto,
+    atualizacaoPorIA: atualizacaoPorIA,
     diasEmLactacao: diasEmLactacao,
     indicadoresRepro: indicadoresRepro,
     resumoIndicadores: resumoIndicadores,

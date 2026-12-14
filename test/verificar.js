@@ -37,7 +37,7 @@ function utcDiff(de, ate) {
 const porId = Object.fromEntries(dados.animais.map((animal) => [animal.id, animal]));
 const hoje = new Date(2026, 11, 5);
 
-assert(dados.animais.length === 10, "10 animais");
+assert(dados.animais.length === 9, "9 animais");
 assert(
   JSON.stringify(dados.animais.map((a) => a.nome).sort()) ===
     JSON.stringify(
@@ -47,7 +47,6 @@ assert(
         "Camponesa",
         "Discreta",
         "Evidência",
-        "Harmonia",
         "Honesta",
         "Legítima",
         "Receita",
@@ -147,7 +146,6 @@ const pesos = {
   legitima: [460, null],
   evidencia: [460, null],
   honesta: [222, "2026-12-03"],
-  harmonia: [100, "2026-12-03"],
   boi: [180, "2026-12-03"],
   bezerro: [95, "2026-12-03"],
 };
@@ -156,8 +154,8 @@ for (const [id, [peso, data]] of Object.entries(pesos)) {
   assert(porId[id].dataPesagem === data, "data pesagem " + id);
 }
 
-assert(porId.honesta.raca === "" && porId.harmonia.raca === "", "raça em branco");
-assert(porId.honesta.dataIA === null && porId.harmonia.dataIA === null, "IA em branco");
+assert(porId.honesta.raca === "", "raça em branco");
+assert(porId.honesta.dataIA === null, "IA em branco");
 assert(porId.boi.numero === null && porId.bezerro.numero === null, "sem número");
 assert(porId.boi.grupo === "bois" && porId.bezerro.grupo === "bezerros", "grupos jovens");
 
@@ -265,7 +263,7 @@ for (const [id, esp] of Object.entries(indicadores)) {
 assert(calc.indicadoresRepro(porId.receita, diaInd).janela.estado !== "prenhe", "receita não está prenhe");
 assert(calc.indicadoresRepro(porId.solucao, diaInd).tipo === "sem-parto", "solução sem parto");
 assert(calc.indicadoresRepro(porId.honesta, diaInd).tipo === "sem-parto", "honesta sem parto");
-assert(calc.indicadoresRepro(porId.harmonia, diaInd).tipo === "sem-parto", "harmonia sem parto");
+assert(calc.indicadoresRepro(porId.honesta, diaInd).tipo === "sem-parto", "honesta sem parto");
 assert(calc.indicadoresRepro(porId.boi, diaInd) === null && calc.indicadoresRepro(porId.bezerro, diaInd) === null, "boi e bezerro sem indicador");
 const resumoInd = calc.resumoIndicadores(dados.animais, diaInd);
 assert(resumoInd.vacas === 5 && resumoInd.prenheDentro === 4 && resumoInd.passou === 1 && resumoInd.iepReal === 0 && resumoInd.prenheFora === 0, "resumo da meta");
@@ -434,16 +432,16 @@ assert(migrar.dataIso("9/12/2026") === "2026-12-09" && migrar.dataIso("09/12/26"
 assert(migrar.dataIso("31/02/2026") === "" && migrar.dataIso("29/02/2024") === "2024-02-29", "data impossível e bissexto");
 const csvTraco = [
   "Data,Animal,Tipo de lançamento,Valor (kg),Touro / produto / dose,Observação,Quem lançou",
-  '"09-12-2026","Harmonia","Leite (kg)","17,00",,,LANCADOR_X',
+  '"09-12-2026","Honesta","Leite (kg)","17,00",,,LANCADOR_X',
 ].join("\n");
 const comTraco = migrar.prepararCaderno(dados, csvTraco);
-const harmoniaTraco = comTraco.animais.find((animal) => animal.id === "harmonia");
-assert(harmoniaTraco.grupo === "novilhas" && harmoniaTraco.leite.dataParto == null, "harmonia continua sem parto");
-assert(harmoniaTraco.leite.pesagens.length === 1 && harmoniaTraco.leite.pesagens[0].kgDia === 17 && harmoniaTraco.leite.pesagens[0].data === "2026-12-09", "leite com data em traço");
-assert(calc.diasEmLactacao(harmoniaTraco, diaInd) === null, "D.L da harmonia segue em aberto");
+const honestaTraco = comTraco.animais.find((animal) => animal.id === "honesta");
+assert(honestaTraco.grupo === "novilhas" && honestaTraco.leite.dataParto == null, "honesta continua sem parto");
+assert(honestaTraco.leite.pesagens.length === 1 && honestaTraco.leite.pesagens[0].kgDia === 17 && honestaTraco.leite.pesagens[0].data === "2026-12-09", "leite com data em traço");
+assert(calc.diasEmLactacao(honestaTraco, diaInd) === null, "D.L da honesta segue em aberto");
 assert(!JSON.stringify(comTraco).includes("LANCADOR_X"), "autor fora da migração");
 const linhasTraco = adaptador.cadernoParaLinhas(comTraco);
-assert(JSON.stringify(semPlanilha(adaptador.linhasParaCaderno(linhasTraco))) === JSON.stringify(semPlanilha(comTraco)), "harmonia ida e volta");
+assert(JSON.stringify(semPlanilha(adaptador.linhasParaCaderno(linhasTraco))) === JSON.stringify(semPlanilha(comTraco)), "honesta ida e volta");
 assert(JSON.stringify(linhasTraco.eventos.map((evento) => evento.id)) === JSON.stringify(adaptador.cadernoParaLinhas(migrar.prepararCaderno(dados, csvTraco)).eventos.map((evento) => evento.id)), "segunda leitura sem id novo");
 const schema = fs.readFileSync(path.join(raiz, "supabase/schema.sql"), "utf8");
 const vistaEventos = schema.slice(schema.indexOf("view public.caderno_eventos"), schema.indexOf("grant usage on schema public"));
@@ -483,7 +481,7 @@ assert(leiteOk.ok && leiteOk.kg === 17.5 && leiteOk.duplicado === null, "kg com 
 const partosDiscreta = [{ id: "p", animal_id: "discreta", tipo: "parto", data: "2026-03-20" }];
 assert(!Vld.validarLancamento({ animalId: "discreta", tipo: "ia", data: "2026-03-19" }, partosDiscreta, []).ok, "ia antes do parto");
 assert(Vld.validarLancamento({ animalId: "discreta", tipo: "ia", data: "2026-03-20" }, partosDiscreta, []).ok, "ia no dia do parto");
-assert(Vld.validarLancamento({ animalId: "harmonia", tipo: "ia", data: "2026-12-01" }, [], []).ok, "ia sem parto anterior");
+assert(Vld.validarLancamento({ animalId: "honesta", tipo: "ia", data: "2026-12-01" }, [], []).ok, "ia sem parto anterior");
 assert(Vld.validarLancamento({ animalId: "receita", tipo: "cio", data: "2026-11-10" }, [], []).ok, "cio sem kg");
 const duplicado = Vld.validarLancamento(
   { animalId: "discreta", tipo: "leite", data: "2026-12-09", kg: "10" },

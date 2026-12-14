@@ -254,4 +254,4 @@ node scripts/migrar.js
 
 No Windows PowerShell, use `$env:SUPABASE_URL="..."` e `$env:SUPABASE_SERVICE_ROLE_KEY="..."` no lugar do `export`.
 
-O script sobe as fotos de `img/` para o espaço `fotos`, em WebP, com no máximo 1200 pixels de largura e cerca de 150 KB. Rodar de novo atualiza as mesmas linhas e não duplica animais nem eventos. O `data/animais.json` continua no repositório, para o site usar até o próximo passo.
+O script sobe as fotos de `img/` para o espaço `fotos`, em WebP, com no máximo 1200 pixels de largura e cerca de 150 KB. Ele não apaga nem sobrescreve o que já está no banco. Se o banco já tem animais, o comando para sem enviar nada. Para inserir só o que falta, use `node scripts/migrar.js --completar`. Isso recria o que foi excluído pelo app e ainda está no JSON ou na planilha.
