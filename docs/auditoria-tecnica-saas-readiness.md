@@ -1,4 +1,8 @@
 # Auditoria técnica — Caderno Fazenda
+
+> Substituído, para decisão, por [plano-etapa-1.md](plano-etapa-1.md). O texto abaixo ficou como registro do que foi escrito sem o projeto Supabase. O plano novo corrige o que mudou com o PR #24 e com o estado informado do banco.
+
+
 **Data:** 14/12/2026  
 **Base analisada:** branch `main`, commit `3ed11cef0dee57a628cc93fc5fe9d73df9b1d0a3`  
 **Branch deste documento:** `docs/auditoria-saas-readiness`

@@ -1,5 +1,9 @@
 # Auditoria inicial — preparação SaaS do Caderno Fazenda
 
+> Substituído, para decisão, por [plano-etapa-1.md](plano-etapa-1.md). Este arquivo permanece como registro da leitura inicial.
+
+
+
 Data da análise: 2026-12-14  
 Branch de trabalho: `docs/auditoria-saas-readiness`  
 Base analisada: `main` no commit `3ed11cef0dee57a628cc93fc5fe9d73df9b1d0a3`
