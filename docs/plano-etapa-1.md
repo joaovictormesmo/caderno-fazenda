@@ -1,5 +1,7 @@
 # Etapa 1 — diagnóstico e plano de execução
 
+**Correção em 16/12/2026, já aprovada, detalhada em `docs/arquitetura-etapa-2.md`:** a Harmonia fica. A pesagem de 17 kg não é dela; a única pesagem dela é 100 kg em 03/12/2026. O 17 kg que existe é o da Discreta, mês 3, e permanece. Nada é apagado. O `user_id` que já está em `editores` vira `owner` da primeira organização. O site continua em JavaScript puro.
+
 **Data:** 16/12/2026  
 **Base lida:** `main` em `3ed11cef0dee57a628cc93fc5fe9d73df9b1d0a3` (inclui o PR #24, mesclado em 14/12/2026).  
 **Este documento substitui**, para decisão, os rascunhos `docs/auditoria-tecnica-saas-readiness.md` e `docs/AUDITORIA_PREPARACAO_SAAS.md` do PR #25. Aqueles textos foram escritos sem o projeto Supabase. Aqui eles são corrigidos com o que o repositório realmente contém e com o estado informado do projeto `ufybfrfliuvvgxbdropf` (região `ca-central-1`).

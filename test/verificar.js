@@ -37,7 +37,7 @@ function utcDiff(de, ate) {
 const porId = Object.fromEntries(dados.animais.map((animal) => [animal.id, animal]));
 const hoje = new Date(2026, 11, 5);
 
-assert(dados.animais.length === 9, "9 animais");
+assert(dados.animais.length === 10, "10 animais");
 assert(
   JSON.stringify(dados.animais.map((a) => a.nome).sort()) ===
     JSON.stringify(
@@ -47,6 +47,7 @@ assert(
         "Camponesa",
         "Discreta",
         "Evidência",
+        "Harmonia",
         "Honesta",
         "Legítima",
         "Receita",
@@ -146,6 +147,7 @@ const pesos = {
   legitima: [460, null],
   evidencia: [460, null],
   honesta: [222, "2026-12-03"],
+  harmonia: [100, "2026-12-03"],
   boi: [180, "2026-12-03"],
   bezerro: [95, "2026-12-03"],
 };

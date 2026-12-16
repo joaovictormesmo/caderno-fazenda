@@ -444,6 +444,30 @@
       "fotoPosicao": "center 70%"
     },
     {
+      "id": "harmonia",
+      "numero": 8,
+      "nome": "Harmonia",
+      "grupo": "novilhas",
+      "categoria": "Novilha",
+      "raca": "",
+      "dataCadastro": "2026-12-03",
+      "dataIA": null,
+      "gestacaoAtual": false,
+      "ordemCria": "",
+      "pesoKg": 100,
+      "dataPesagem": "2026-12-03",
+      "observacoes": "Peso registrado em 03/12/26 | Raça e IA a preencher",
+      "historico": [],
+      "leite": null,
+      "genealogia": {
+        "touro": "",
+        "mae": "",
+        "avoMaterno": "",
+        "avoMaterna": ""
+      },
+      "foto": ""
+    },
+    {
       "id": "boi",
       "numero": null,
       "nome": "Boi (sem nome)",

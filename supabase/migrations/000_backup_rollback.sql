@@ -1,0 +1,4 @@
+-- DRAFT - NOT APPLIED
+-- O backup nao se desfaz com SQL. Se uma etapa posterior falhar antes de apagar
+-- qualquer objeto, restaurar backup-pre-org.dump e recolocar os arquivos do bucket
+-- a partir da lista guardada. Nao dropar tabela neste rollback.
