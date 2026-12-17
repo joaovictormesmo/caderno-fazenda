@@ -335,6 +335,29 @@ assert(app.includes('class="num">Peso') && app.includes('class="num">Kg/dia') &&
 assert(app.includes('data-form="peso"') && app.includes("Peso (kg)"), "peso com rótulo acima do campo");
 assert(css.includes("a.botao") && css.includes("text-decoration: none") && css.includes(".botao:focus-visible") && css.includes(".botao:active") && css.includes(".botao:disabled") && css.includes(".botao.alerta"), "botões com foco, pressionado e desativado");
 assert(app.includes('class="botao" href="#lancar"') && app.includes('class="botao secundario" href="#novo"') && app.includes('class="botao secundario" href="#animal/'), "lançar, novo e editar são botões");
+const topo = app.slice(app.indexOf("function htmlTopo"), app.indexOf("function htmlMenu"));
+assert(topo.includes("data-busca") && topo.includes('data-acao="avisos"') && topo.includes('href="#lancar"') && topo.includes('class="menu-usuario"'), "cabeçalho com busca, avisos e lançar");
+assert(topo.indexOf("data-sair") > topo.indexOf("menu-usuario") && topo.includes("nomePapel(papel)"), "conta fica no menu da pessoa");
+const menuLateral = app.slice(app.indexOf("function icone"), app.indexOf("function cartaoNumero"));
+assert(menuLateral.includes('["Rebanho"') && menuLateral.includes('["Produção"') && menuLateral.includes('["Gestão"') && menuLateral.includes("<svg"), "menu com grupos e ícones");
+const regrasIcone = css.match(/[^{}]*\.icone[^{}]*\{[^}]*\}/g) || [];
+assert(regrasIcone.length > 0 && regrasIcone.every(function (regra) {
+  return !/display:\s*none|visibility:\s*hidden|opacity:\s*0|width:\s*0|height:\s*0|font-size:\s*0/.test(regra);
+}) && !/\.menu[^{}]*svg[^{}]*\{[^}]*display:\s*none/.test(css), "o css do menu não esconde .icone");
+assert(menuLateral.includes('class="icone"') && menuLateral.includes('width="20"') && menuLateral.includes('height="20"') && menuLateral.includes('stroke="currentColor"') && /\.menu a\s*\{[^}]*color:\s*white[^}]*display:\s*flex[^}]*align-items:\s*center/.test(css), "ícone de 20px, claro e alinhado ao rótulo");
+assert(menuLateral.indexOf('["calendario"') > menuLateral.indexOf('["Produção"') && menuLateral.indexOf('["calendario"') < menuLateral.indexOf('["Gestão"'), "calendário fica em produção");
+assert(app.includes('aria-controls="menu-lateral"') && app.includes('class="vela"') && css.includes(".casca.menu-aberto .menu"), "gaveta no telefone");
+const painel = app.slice(app.indexOf("function htmlPainel"), app.indexOf("function listaAvisos"));
+assert(painel.indexOf("O que fazer agora") < painel.indexOf("Em lactação") && painel.includes("Conferência IA+21") && painel.includes("avisos.retornos"), "painel começa pelo que fazer agora");
+const curvaFonte = app.slice(app.indexOf("function linhaCurva"), app.indexOf("function lerRota"));
+assert(curvaFonte.includes(">kg<") && curvaFonte.includes(" d</text>") && css.includes(".curvas"), "curva com eixos e grade");
+const ficha = app.slice(app.indexOf("function htmlAnimal"), app.indexOf("function htmlFotoAnimal"));
+assert(ficha.includes("ficha-topo") && ficha.includes('data-testid="detalhe"') && ficha.includes("statusDe(animal)"), "ficha com cabeçalho");
+assert(app.includes('class="touro-mini"') && css.includes("width: 64px") && css.includes("height: 64px"), "touro com miniatura");
+assert(app.includes("evento-secagem") && app.includes("evento-conferencia") && app.includes("calendario-lista"), "calendário com tipo escrito");
+assert(css.includes(".calendario { display: none; }") && css.includes(".calendario-lista { display: block; }"), "mês vira lista no telefone");
+assert(app.includes("ficha-grade") && css.includes(".ficha-grade"), "dados da ficha em grade");
+assert(painel.includes("Produção do dia") && painel.includes("class=\"composicao\""), "quatro números e composição em linha");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");
 assert(html.includes("Rebanho Santa Terezinha") && html.includes('id="entrada"'), "entrada com a marca");
 assert(!html.includes('id="splash"'), "sem abertura antiga");
@@ -598,6 +621,10 @@ const igual = Persistencia.persistenciaUltimaPico([
 assert(igual.percentual === 100 && igual.texto === "100,0%", "persistência 100% quando última = pico");
 const umDia = Persistencia.persistenciaUltimaPico([{ data: "2026-12-09", kgDia: 17 }]);
 assert(umDia.percentual === 100, "uma pesagem real é o próprio pico");
+const umaNaTela = Persistencia.textoExibido([{ data: "2026-12-09", kgDia: 17 }]);
+assert(umaNaTela.texto === "em aberto" && umaNaTela.nota.indexOf("Falta outra pesagem") === 0, "uma pesagem não destaca 100%");
+assert(Persistencia.textoExibido([{ data: "2026-03-01", kgDia: 16 }, { data: "2026-04-01", kgDia: 16 }]).texto === "100,0%", "duas pesagens iguais mostram 100%");
+assert(Persistencia.textoExibido([]).texto === "em aberto" && Persistencia.textoExibido([]).nota === "", "sem pesagem continua em aberto");
 assert(app.includes("Persistência (última/pico)"), "rótulo da persistência");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);

@@ -127,9 +127,12 @@ function pesagensReais(animal) {
   return lista.filter(function (item) { return item && item.data && Number(item.kgDia) > 0; });
 }
 
+function leituraPersistencia(animal) {
+  return P.textoExibido(animal && animal.leite && animal.leite.pesagens);
+}
+
 function textoPersistencia(animal) {
-  var item = P.persistenciaUltimaPico(animal && animal.leite && animal.leite.pesagens);
-  return item.tipo === "percentual" ? item.texto : "em aberto";
+  return leituraPersistencia(animal).texto;
 }
 
 function statusDe(animal) {
@@ -209,12 +212,20 @@ function linhaCurva(animal) {
     if (ponto.kg > maxKg) maxKg = ponto.kg;
     if (ponto.dl > maxDl) maxDl = ponto.dl;
   });
+  var x0 = 40;
+  var y0 = 100;
   var d = pontos.map(function (ponto) {
-    var x = 20 + (ponto.dl / maxDl) * 260;
-    var y = 90 - (ponto.kg / maxKg) * 70;
+    var x = x0 + (ponto.dl / maxDl) * 250;
+    var y = y0 - (ponto.kg / maxKg) * 80;
     return x + "," + y;
   }).join(" ");
-  return '<svg class="grafico" viewBox="0 0 300 100" role="img" aria-label="Curva de ' + esc(animal.nome) + '">' +
+  return '<svg class="grafico" viewBox="0 0 320 130" role="img" aria-label="Curva de ' + esc(animal.nome) + ', dias e kg">' +
+    '<line x1="' + x0 + '" y1="16" x2="' + x0 + '" y2="' + y0 + '" stroke="#5c6560"></line>' +
+    '<line x1="' + x0 + '" y1="' + y0 + '" x2="300" y2="' + y0 + '" stroke="#5c6560"></line>' +
+    '<text x="6" y="18" fill="#1c2420" font-size="11">kg</text>' +
+    '<text x="46" y="18" fill="#1c2420" font-size="11">' + esc(String(Math.round(maxKg))) + "</text>" +
+    '<text x="46" y="114" fill="#1c2420" font-size="11">0</text>' +
+    '<text x="250" y="118" fill="#1c2420" font-size="11">' + esc(String(Math.round(maxDl))) + " d</text>" +
     '<polyline fill="none" stroke="#1f3d32" stroke-width="2" points="' + d + '"></polyline></svg>';
 }
 
@@ -254,27 +265,58 @@ function htmlTopo(rota) {
   var nAvisos = avisos.partos.length + avisos.secagens.length + avisos.retornos.length;
   var email = sessao && sessao.user ? sessao.user.email : "";
   return '<header class="topo">' +
-    '<button type="button" class="botao secundario menu-botao" data-acao="menu">Menu</button>' +
+    '<button type="button" class="botao secundario menu-botao" data-acao="menu" aria-expanded="' + (menuAberto ? "true" : "false") + '" aria-controls="menu-lateral">Menu</button>' +
     "<h1>" + esc(nome) + "</h1>" +
-    '<input class="campo busca" type="search" placeholder="Buscar animal" value="' + esc(ui.busca) + '" data-busca>' +
+    '<input class="campo busca" type="search" placeholder="Buscar animal" value="' + esc(ui.busca) + '" data-busca aria-label="Buscar animal">' +
     '<button type="button" class="botao secundario" data-acao="avisos">Avisos (' + nAvisos + ")</button>" +
     '<span class="conexao' + (online ? "" : " off") + '">' + (online ? "Conectado" : "Sem conexão") + "</span>" +
-    "<span>" + esc(email) + " · " + esc(nomePapel(papel)) + "</span>" +
     (podeLancar() ? '<a class="botao" href="#lancar">Lançar</a><a class="botao secundario" href="#novo">Novo animal</a>' : "") +
+    '<details class="menu-usuario">' +
+    '<summary class="botao secundario">Conta</summary>' +
+    '<div class="menu-usuario-painel">' +
+    "<p>" + esc(email || "em aberto") + "</p>" +
+    "<p>" + esc(nomePapel(papel)) + "</p>" +
     '<button type="button" class="botao secundario" data-sair>Sair</button>' +
-    "</header>";
+    "</div></details></header>";
+}
+
+function icone(id) {
+  var formas = {
+    painel: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+    rebanho: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="9" r="3"/><path d="M4 19c1-3 3-4 4-4s3 1 4 4M13 19c1-3 2-4 3-4s2 1 4 4"/>',
+    genealogia: '<circle cx="12" cy="5" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M12 7v4M12 11H6v5M12 11h6v5"/>',
+    touros: '<path d="M5 10c0-4 3-6 7-6s7 2 7 6"/><path d="M8 19v-5h8v5"/><path d="M4 8L2 4M20 8l2-4"/>',
+    reproducao: '<circle cx="12" cy="12" r="7"/><path d="M12 8v5l3 2"/>',
+    leite: '<path d="M8 4h8l-1 14a3 3 0 0 1-6 0L8 4z"/>',
+    calendario: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+    relatorios: '<path d="M6 20V10M12 20V4M18 20v-7"/>',
+    admin: '<circle cx="12" cy="8" r="3"/><path d="M5 20c1-4 3-6 7-6s6 2 7 6"/>',
+    configuracoes: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'
+  };
+  return '<svg class="icone" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+    (formas[id] || "") + "</svg>";
 }
 
 function htmlMenu(rota) {
   var nome = (caderno && caderno.fazenda && caderno.fazenda.nome) || marca().nome || "";
   var local = (caderno && caderno.fazenda && caderno.fazenda.local) || marca().frase || "";
-  var links = NAV.map(function (item) {
-    var ativo = rota.nome === item[0] || (item[0] === "rebanho" && rota.nome === "animal");
-    return '<a href="#' + item[0] + '"' + (ativo ? ' class="ativo"' : "") + ">" + esc(item[1]) + "</a>";
-  }).join("");
-  return '<nav class="menu">' +
+  function link(id, rotulo) {
+    var ativo = rota.nome === id || (id === "rebanho" && rota.nome === "animal");
+    return '<a href="#' + id + '"' + (ativo ? ' class="ativo"' : "") + ">" + icone(id) + "<span>" + esc(rotulo) + "</span></a>";
+  }
+  var grupos = [
+    ["Rebanho", [["rebanho", "Rebanho"], ["genealogia", "Genealogia"], ["touros", "Touros"]]],
+    ["Produção", [["reproducao", "Reprodução"], ["leite", "Produção leiteira"], ["calendario", "Calendário"]]],
+    ["Gestão", [["relatorios", "Relatórios"], ["admin", "Administração"], ["configuracoes", "Configurações"]]]
+  ];
+  return '<nav class="menu" id="menu-lateral" aria-label="Seções">' +
     '<div class="marca-menu"><strong>' + esc(nome) + "</strong><span>" + esc(local) + "</span></div>" +
-    links + "</nav>";
+    link("painel", "Dashboard") +
+    grupos.map(function (grupo) {
+      return '<p class="menu-grupo">' + esc(grupo[0]) + "</p>" + grupo[1].map(function (item) {
+        return link(item[0], item[1]);
+      }).join("");
+    }).join("") + "</nav>";
 }
 
 function cartaoNumero(titulo, valor) {
@@ -313,25 +355,21 @@ function htmlPainel() {
   return '<section data-testid="painel">' +
     '<div class="ferramentas"><label>De <input class="campo" type="date" data-periodo="de" value="' + esc(ui.de) + '"></label>' +
     '<label>Até <input class="campo" type="date" data-periodo="ate" value="' + esc(ui.ate) + '"></label></div>' +
+    '<article class="cartao"><h2>O que fazer agora</h2>' +
+    "<h3>Secagens</h3>" + listaAvisos(avisos.secagens, "dias") +
+    "<h3>Partos</h3>" + listaAvisos(avisos.partos, "dias") +
+    "<h3>Conferência IA+21</h3>" + listaAvisos(avisos.retornos, "falta") +
+    "</article>" +
     '<div class="metricas">' +
-    cartaoNumero("Animais", animais().length) +
-    cartaoNumero("Vacas", contarGrupo("vacas")) +
-    cartaoNumero("Novilhas", contarGrupo("novilhas")) +
-    cartaoNumero("Bezerros", contarGrupo("bezerros")) +
-    cartaoNumero("Bois", contarGrupo("bois")) +
     cartaoNumero("Em lactação", lactacao) +
     cartaoNumero("Prenhes", prenhes) +
     cartaoNumero("Vazias", vazias) +
     cartaoNumero("Produção do dia", dia ? numeroPt(dia.total) + " kg" : "em aberto") +
-    cartaoNumero("Média das últimas pesagens", media ? numeroPt(media.media) + " kg" : "em aberto") +
     "</div>" +
-    '<div class="grade-2">' +
-    '<article class="cartao"><h2>Composição atual</h2>' +
-    barras([["Vacas", contarGrupo("vacas")], ["Novilhas", contarGrupo("novilhas")], ["Bezerros", contarGrupo("bezerros")], ["Bois", contarGrupo("bois")]]) +
-    '<p class="nota">Série histórica de cabeças: em aberto.</p></article>' +
-    '<article class="cartao"><h2>Próximos partos</h2>' + listaAvisos(avisos.partos, "dias") +
-    "<h3>Próximas secagens</h3>" + listaAvisos(avisos.secagens, "dias") + "</article>" +
-    "</div>" +
+    '<p class="composicao">Vacas ' + contarGrupo("vacas") + " · Novilhas " + contarGrupo("novilhas") +
+    " · Bezerros " + contarGrupo("bezerros") + " · Bois " + contarGrupo("bois") +
+    '. <span class="nota">Série histórica de cabeças: em aberto.</span></p>' +
+    '<p class="nota">Média das últimas pesagens: ' + (media ? numeroPt(media.media) + " kg" : "em aberto") + ".</p>" +
     '<div class="grade-2">' +
     '<article class="cartao"><h2>Produção leiteira</h2>' + (serie.length ? barras(serie.slice(-12)) : '<p class="em-aberto">em aberto</p>') +
     '<p class="nota">Soma, por data, das pesagens de leite que têm data. O filtro acima vale para este gráfico.</p></article>' +
@@ -350,7 +388,11 @@ function htmlPainel() {
 function listaAvisos(lista, campo) {
   if (!lista.length) return '<p class="em-aberto">em aberto</p>';
   return "<ul>" + lista.map(function (item) {
-    var texto = item.atrasada ? "secar " + item.data : item.data + " · " + item[campo] + " dias";
+    var texto = item.atrasada
+      ? "secar " + item.data
+      : item.falta != null
+        ? "IA+21 em " + item.falta + " dias · " + item.data
+        : item.data + " · " + item[campo] + " dias";
     return '<li><a href="#animal/' + esc(item.id) + '">' + esc(item.nome) + "</a> " + esc(texto) + "</li>";
   }).join("") + "</ul>";
 }
@@ -361,7 +403,8 @@ function htmlCurvas() {
     if (!svg) return "";
     return "<h3>" + esc(animal.nome) + "</h3>" + svg;
   }).join("");
-  return blocos || '<p class="em-aberto">em aberto</p>';
+  if (!blocos) return '<p class="em-aberto">em aberto</p>';
+  return '<div class="curvas">' + blocos.replace(/<h3>/g, '<article class="curva-item"><h3>').replace(/<\/svg>/g, "</svg></article>") + "</div>";
 }
 
 function animaisVisiveis() {
@@ -451,10 +494,13 @@ function htmlAnimal(rota) {
     return '<a href="#animal/' + esc(animal.id) + "/" + aba + '"' + (rota.aba === aba ? ' class="ativo"' : "") + ">" + nomes[aba] + "</a>";
   }).join("");
   return '<article data-testid="detalhe">' +
-    '<div class="acoes"><a href="#rebanho">Rebanho</a>' +
+    '<header class="ficha-topo">' +
+    htmlFotoAnimal(animal) +
+    "<div><h2>" + esc(animal.nome) + "</h2><p>" + esc(statusDe(animal)) + "</p></div>" +
+    '<div class="acoes"><a class="botao secundario" href="#rebanho">Rebanho</a>' +
     '<button type="button" class="botao" data-acao="pdf" data-id="' + esc(animal.id) + '">Baixar PDF</button>' +
     (podeLancar() ? '<a class="botao secundario" href="#animal/' + esc(animal.id) + '/cadastro">Editar</a>' : "") +
-    "</div>" + htmlFotoAnimal(animal) + "<h2>" + esc(animal.nome) + "</h2>" +
+    "</div></header>" +
     '<nav class="abas">' + nav + "</nav>" + mioloAnimal(animal, rota.aba) + "</article>";
 }
 
@@ -472,10 +518,15 @@ function mioloAnimal(animal, aba) {
   if (aba === "historico") return htmlHistorico(animal) + htmlAuditoriaAnimal(animal.id);
   if (aba === "observacoes") return "<p>" + esc(animal.observacoes || "em aberto") + "</p>" + (podeLancar() ? htmlFormObs(animal.id) : "");
   var dl = C.diasEmLactacao(animal, new Date());
-  return "<dl><dt>Categoria</dt><dd>" + esc(animal.categoria || "em aberto") + "</dd>" +
-    "<dt>Situação</dt><dd>" + esc(statusDe(animal)) + "</dd>" +
-    "<dt>Persistência (última/pico)</dt><dd>" + esc(textoPersistencia(animal)) + "</dd>" +
-    "<dt>Dias em lactação</dt><dd>" + (dl && dl.tipo === "lactacao" ? esc(String(dl.dias)) : "em aberto") + "</dd></dl>" +
+  function celula(rotulo, valor) {
+    return "<div><span>" + esc(rotulo) + "</span><strong>" + esc(valor || "em aberto") + "</strong></div>";
+  }
+  return '<div class="ficha-grade">' +
+    celula("Categoria", animal.categoria) +
+    celula("Situação", statusDe(animal)) +
+    celula("Persistência (última/pico)", textoPersistencia(animal)) +
+    celula("Dias em lactação", dl && dl.tipo === "lactacao" ? String(dl.dias) : "") +
+    "</div>" +
     '<p class="nota">' + esc(NOTA_INDICADORES) + "</p>";
 }
 
@@ -520,10 +571,12 @@ function htmlBlocoLeite(animal) {
     formula = '<p class="nota" data-testid="formula-leite">Média = soma das pesagens ÷ nº de pesagens = (' +
       esc(lista) + ") ÷ " + detalhe.n + " = " + esc(numeroPt(detalhe.media)) + " kg/dia</p>";
   }
-  return "<dl><dt>Última pesagem com data</dt><dd>" + esc(textoPersistencia(animal) === "em aberto" && !pesagensReais(animal).length ? "em aberto" : ultimaReal(animal)) + "</dd>" +
+  var leitura = leituraPersistencia(animal);
+  return "<dl><dt>Última pesagem com data</dt><dd>" + esc(leitura.tipo === "aberto" && !pesagensReais(animal).length ? "em aberto" : ultimaReal(animal)) + "</dd>" +
     "<dt>Pico com data</dt><dd>" + esc(picoReal(animal)) + "</dd>" +
-    "<dt>Persistência (última/pico)</dt><dd>" + esc(textoPersistencia(animal)) + "</dd>" +
-    "<dt>Média</dt><dd>" + (detalhe ? esc(numeroPt(detalhe.media) + " kg/dia") : "em aberto") + "</dd>" +
+    "<dt>Persistência (última/pico)</dt><dd>" + esc(leitura.texto) + "</dd></dl>" +
+    (leitura.nota ? '<p class="nota">' + esc(leitura.nota) + "</p>" : "") +
+    "<dl><dt>Média</dt><dd>" + (detalhe ? esc(numeroPt(detalhe.media) + " kg/dia") : "em aberto") + "</dd>" +
     "<dt>Produção acumulada estimada</dt><dd>" + (acum ? esc(numeroPt(acum.kg) + " kg, estimada") : "em aberto") + "</dd></dl>" +
     formula + '<p class="nota">Pesagem com data entra na persistência. Valor sem data permanece no histórico e não vira pico. A acumulada é estimada: média × dias em lactação.</p>' +
     linhaCurva(animal) + htmlPesagens(animal);
@@ -678,8 +731,8 @@ function htmlTouros(rota) {
   var linhas = Object.keys(mapa).map(function (id) {
     var touro = mapa[id];
     var fotoTouro = touro.foto
-      ? '<img class="foto-animal" alt="" data-foto-caminho="' + esc(touro.foto) + '" src="">'
-      : "";
+      ? '<img class="touro-mini" alt="" data-foto-caminho="' + esc(touro.foto) + '" src="">'
+      : '<span class="touro-mini sem-foto">Sem foto</span>';
     return "<tr><td>" + fotoTouro + '<a href="#touro/' + esc(id) + '">' + esc(touro.nome) + "</a></td><td>" +
       esc(touro.raca || "não informado") + "</td><td>" + esc(touro.registro || "não informado") + "</td><td>" +
       esc(touro.central || "não informado") + "</td><td>" + esc(usoTouro(Object.assign({ id: id }, touro))) + "</td></tr>";
@@ -714,31 +767,41 @@ function htmlCalendario() {
     '<button type="button" class="botao secundario" data-acao="cal-modo" data-modo="dia">Dia</button></div>' + corpo + "</section>";
 }
 
+function itemCalendario(classe, texto) {
+  return { classe: classe, texto: texto };
+}
+
 function itensDoDia(iso) {
   var lista = [];
   eventos().forEach(function (evento) {
     if (evento.data !== iso) return;
-    var tipo = evento.tipo;
-    if (evento.subtipo === "servico") tipo = "serviço";
-    if (evento.tipo === "observacao" && evento.rotulo && evento.rotulo.indexOf("Diagnóstico") === 0) tipo = "diagnóstico";
-    if (evento.tipo === "pesagem_leite" || evento.tipo === "pesagem_peso") tipo = "pesagem";
-    lista.push(tipo + " · " + nomeAnimal(evento.animal_id));
+    var classe = "evento-nota";
+    var nome = "observação";
+    if (evento.tipo === "parto") { classe = "evento-parto"; nome = "parto"; }
+    else if (evento.tipo === "cio") { classe = "evento-cio"; nome = "cio"; }
+    else if (evento.tipo === "ia" && evento.subtipo === "servico") { classe = "evento-servico"; nome = "serviço"; }
+    else if (evento.tipo === "ia") { classe = "evento-ia"; nome = "IA"; }
+    else if (evento.tipo === "observacao" && evento.rotulo && evento.rotulo.indexOf("Diagnóstico") === 0) { classe = "evento-diagnostico"; nome = "diagnóstico"; }
+    else if (evento.tipo === "pesagem_leite" || evento.tipo === "pesagem_peso") { classe = "evento-pesagem"; nome = "pesagem"; }
+    lista.push(itemCalendario(classe, nome + " · " + nomeAnimal(evento.animal_id)));
   });
   animais().forEach(function (animal) {
     var datas = C.datasReprodutivas(animal, new Date());
     if (!datas) return;
-    if (C.paraISO(datas.parto) === iso) lista.push("parto previsto · " + animal.nome);
-    if (C.paraISO(datas.secagem) === iso) lista.push("secagem · " + animal.nome);
-    if (C.paraISO(datas.retorno) === iso) lista.push("conferência IA+21 · " + animal.nome);
+    if (C.paraISO(datas.parto) === iso) lista.push(itemCalendario("evento-parto", "parto previsto · " + animal.nome));
+    if (C.paraISO(datas.secagem) === iso) lista.push(itemCalendario("evento-secagem", "secagem · " + animal.nome));
+    if (C.paraISO(datas.retorno) === iso) lista.push(itemCalendario("evento-conferencia", "conferência IA+21 · " + animal.nome));
   });
   return lista;
 }
 
+function htmlEvento(item) {
+  return '<div class="evento ' + item.classe + '">' + esc(item.texto) + "</div>";
+}
+
 function htmlDia(iso) {
   var itens = itensDoDia(iso);
-  return "<h2>" + esc(C.formatarData(iso)) + "</h2>" + (itens.length ? "<ul>" + itens.map(function (item) {
-    return "<li>" + esc(item) + "</li>";
-  }).join("") + "</ul>" : '<p class="em-aberto">em aberto</p>');
+  return "<h2>" + esc(C.formatarData(iso)) + "</h2>" + (itens.length ? itens.map(htmlEvento).join("") : '<p class="em-aberto">em aberto</p>');
 }
 
 function htmlSemana(base) {
@@ -758,18 +821,24 @@ function htmlMes(base) {
   var mes = base.getMonth();
   var primeiro = new Date(ano, mes, 1);
   var grade = [];
+  var lista = [];
   var cursor = new Date(primeiro);
   cursor.setDate(1 - primeiro.getDay());
   for (var i = 0; i < 42; i += 1) {
     var iso = isoHoje(cursor);
     var itens = itensDoDia(iso);
-    grade.push('<div class="dia' + (cursor.getMonth() === mes ? "" : " fora") + (iso === isoHoje(new Date()) ? " hoje" : "") + '">' +
+    var noMes = cursor.getMonth() === mes;
+    grade.push('<div class="dia' + (noMes ? "" : " fora") + (iso === isoHoje(new Date()) ? " hoje" : "") + '">' +
       '<button type="button" data-acao="cal-dia" data-dia="' + iso + '">' + cursor.getDate() + "</button>" +
-      itens.slice(0, 3).map(function (item) { return "<div>" + esc(item) + "</div>"; }).join("") +
+      itens.slice(0, 3).map(htmlEvento).join("") +
       "</div>");
+    if (noMes && itens.length) {
+      lista.push('<article class="dia"><h3>' + esc(C.formatarData(iso)) + "</h3>" + itens.map(htmlEvento).join("") + "</article>");
+    }
     cursor.setDate(cursor.getDate() + 1);
   }
-  return '<div class="calendario">' + grade.join("") + "</div>";
+  return '<div class="calendario">' + grade.join("") + '</div><div class="calendario-lista">' +
+    (lista.length ? lista.join("") : '<p class="em-aberto">em aberto</p>') + "</div>";
 }
 
 function linhasRelatorio() {
@@ -921,7 +990,8 @@ function render() {
     return;
   }
   var rota = lerRota();
-  raiz.innerHTML = '<div class="casca' + (menuAberto ? " menu-aberto" : "") + '">' + htmlMenu(rota) + htmlTopo(rota) +
+  raiz.innerHTML = '<div class="casca' + (menuAberto ? " menu-aberto" : "") + '">' +
+    '<button type="button" class="vela" data-acao="menu" aria-label="Fechar menu"></button>' + htmlMenu(rota) + htmlTopo(rota) +
     '<main class="miolo">' + (aviso ? '<p class="aviso-pagina" role="status">' + esc(aviso) + "</p>" : "") + pagina(rota) + "</main></div>";
   resolverFotos();
   preencherAuditoria();
