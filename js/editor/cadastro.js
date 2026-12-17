@@ -43,7 +43,7 @@
     }
     var excluir = "";
     if (!novo && opcoes && opcoes.confirmar) {
-      excluir = '<div class="duplicata" data-testid="confirmar-exclusao"><p>Excluir ' + esc(base.nome) + '? Esta ação não desfaz.</p>' +
+      excluir = '<div class="duplicata vidro" data-testid="confirmar-exclusao"><p>Excluir ' + esc(base.nome) + '? Esta ação não desfaz.</p>' +
         '<button type="button" class="toque" data-confirmar-excluir>Excluir</button>' +
         '<button type="button" class="toque toque-secundario" data-cancelar-excluir>Cancelar</button></div>';
     } else if (!novo) {

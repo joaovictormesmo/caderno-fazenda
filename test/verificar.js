@@ -348,6 +348,12 @@ assert(regrasIcone.length > 0 && regrasIcone.every(function (regra) {
 assert(menuLateral.includes('class="icone"') && menuLateral.includes('width="20"') && menuLateral.includes('height="20"') && menuLateral.includes('stroke="currentColor"') && /\.menu a\s*\{[^}]*color:\s*white[^}]*display:\s*flex[^}]*align-items:\s*center/.test(css), "ícone de 20px, claro e alinhado ao rótulo");
 assert(menuLateral.indexOf('["calendario"') > menuLateral.indexOf('["Produção"') && menuLateral.indexOf('["calendario"') < menuLateral.indexOf('["Gestão"'), "calendário fica em produção");
 assert(app.includes('aria-controls="menu-lateral"') && app.includes('class="vela"') && css.includes(".casca.menu-aberto .menu"), "gaveta no telefone");
+const menuBase = css.slice(css.indexOf(".menu {"), css.indexOf(".marca-menu"));
+assert(menuBase.includes("background: var(--verde)") && menuBase.includes("backdrop-filter: none"), "menu de mesa continua verde");
+const gaveta = css.slice(css.indexOf("@media (max-width: 800px)"), css.indexOf("@media (hover: hover)"));
+assert(gaveta.includes("background: var(--vidro)") && gaveta.includes("color: var(--tinta)") && gaveta.includes("color: white"), "gaveta fosca com tinta escura e ativo branco");
+assert(app.includes('class="menu vidro"') && app.includes('class="menu-usuario-painel vidro"') && app.includes('class="dialogo vidro"'), "conta e diálogo usam vidro");
+assert(fs.readFileSync(path.join(raiz, "js/editor/cadastro.js"), "utf8").includes('class="duplicata vidro"') && fs.readFileSync(path.join(raiz, "js/editor/lancamento.js"), "utf8").includes('class="duplicata vidro"'), "confirmação de duplicata usa vidro");
 const painel = app.slice(app.indexOf("function htmlPainel"), app.indexOf("function listaAvisos"));
 assert(painel.indexOf("O que fazer agora") < painel.indexOf("Em lactação") && painel.includes("Conferência IA+21") && painel.includes("avisos.retornos"), "painel começa pelo que fazer agora");
 const curvaFonte = app.slice(app.indexOf("function linhaCurva"), app.indexOf("function lerRota"));

@@ -273,7 +273,7 @@ function htmlTopo(rota) {
     (podeLancar() ? '<a class="botao" href="#lancar">Lançar</a><a class="botao secundario" href="#novo">Novo animal</a>' : "") +
     '<details class="menu-usuario">' +
     '<summary class="botao secundario">Conta</summary>' +
-    '<div class="menu-usuario-painel">' +
+    '<div class="menu-usuario-painel vidro">' +
     "<p>" + esc(email || "em aberto") + "</p>" +
     "<p>" + esc(nomePapel(papel)) + "</p>" +
     '<button type="button" class="botao secundario" data-sair>Sair</button>' +
@@ -309,7 +309,7 @@ function htmlMenu(rota) {
     ["Produção", [["reproducao", "Reprodução"], ["leite", "Produção leiteira"], ["calendario", "Calendário"]]],
     ["Gestão", [["relatorios", "Relatórios"], ["admin", "Administração"], ["configuracoes", "Configurações"]]]
   ];
-  return '<nav class="menu" id="menu-lateral" aria-label="Seções">' +
+  return '<nav class="menu vidro" id="menu-lateral" aria-label="Seções">' +
     '<div class="marca-menu"><strong>' + esc(nome) + "</strong><span>" + esc(local) + "</span></div>" +
     link("painel", "Dashboard") +
     grupos.map(function (grupo) {
@@ -531,7 +531,7 @@ function mioloAnimal(animal, aba) {
 }
 
 function htmlConfirma(animal) {
-  return '<div class="dialogo"><p>Excluir ' + esc(animal.nome) + '?</p>' +
+  return '<div class="dialogo vidro"><p>Excluir ' + esc(animal.nome) + '?</p>' +
     '<button type="button" class="botao alerta" data-acao="excluir" data-id="' + esc(animal.id) + '">Excluir</button> ' +
     '<button type="button" class="botao secundario" data-acao="cancelar-excluir">Cancelar</button></div>';
 }

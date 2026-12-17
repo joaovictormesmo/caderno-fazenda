@@ -162,6 +162,9 @@ textarea.campo { min-height: 88px; }
   grid-row: 1 / span 2;
   background: var(--verde);
   color: white;
+  border: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   padding: var(--espaco-16) var(--espaco-12);
   display: flex;
   flex-direction: column;
@@ -204,9 +207,7 @@ textarea.campo { min-height: 88px; }
   right: 0;
   top: calc(100% + var(--espaco-8));
   min-width: 220px;
-  background: var(--branco);
   color: var(--tinta);
-  border: 1px solid var(--linha);
   border-radius: var(--raio-cartao);
   box-shadow: var(--sombra-2);
   padding: var(--espaco-12);
@@ -261,7 +262,13 @@ td:has(.touro-mini) { height: auto; }
 .dia { min-height: 88px; background: white; border: 1px solid var(--linha); padding: var(--espaco-4); font-size: var(--tipo-13); }
 .dia.hoje { outline: 1px solid var(--terracota); }
 .aviso-pagina { background: var(--branco); border: 1px solid var(--linha); border-radius: var(--raio-controle); padding: var(--espaco-12); }
-.dialogo { border: 1px solid var(--alerta); border-radius: var(--raio-cartao); box-shadow: var(--sombra-2); padding: var(--espaco-12); background: white; }
+.dialogo, .duplicata {
+  color: var(--tinta);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--sombra-2);
+  padding: var(--espaco-12);
+}
+.duplicata { margin-top: var(--espaco-12); }
 .grafico { width: 100%; height: auto; }
 .curvas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--espaco-12); }
 .curva-item h3 { margin: 0 0 var(--espaco-4); font-size: var(--tipo-16); }
@@ -304,7 +311,14 @@ td:has(.touro-mini) { height: auto; }
     width: min(280px, 86vw);
     grid-row: auto;
     overflow: auto;
+    background: var(--vidro);
+    color: var(--tinta);
+    border: 1px solid var(--vidro-borda);
+    backdrop-filter: var(--vidro-blur);
+    -webkit-backdrop-filter: var(--vidro-blur);
   }
+  .menu a, .menu-grupo { color: var(--tinta); }
+  .menu a.ativo, .menu a:focus-visible { background: var(--verde-2); color: white; }
   .casca.menu-aberto .menu { display: flex; }
   .casca.menu-aberto .vela { display: block; position: fixed; inset: 0; z-index: 3; }
   .menu-botao { display: inline-flex; }
@@ -315,7 +329,7 @@ td:has(.touro-mini) { height: auto; }
   .topo .busca { max-width: none; flex: 1 1 100%; }
 }
 @media (hover: hover) {
-  .menu a:hover { background: var(--verde-2); }
+  .menu a:hover { background: var(--verde-2); color: white; }
   .botao:hover, a.botao:hover, button.toque:hover, .toque-salvar:hover { background: var(--verde-2); }
   .botao.secundario:hover, a.botao.secundario:hover, .toque-secundario:hover { background: var(--areia); }
   .botao.alerta:hover { background: #7e2424; }
