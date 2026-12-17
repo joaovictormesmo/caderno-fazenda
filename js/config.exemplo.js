@@ -4,4 +4,10 @@
 window.CADERNO_CONFIG = {
   SUPABASE_URL: "https://SEU-PROJETO.supabase.co",
   ANON_KEY: "cole-aqui-a-chave-anon",
+  MARCA: {
+    nome: "Rebanho Santa Terezinha",
+    frase: "Jacareí, SP",
+    proprietario: "Alexandre de Souza Martins",
+    fundo: "img/fundo-pasto.jpg",
+  },
 };

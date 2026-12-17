@@ -3,11 +3,11 @@ const path = require("path");
 const calc = require("../js/calculos.js");
 
 const raiz = path.join(__dirname, "..");
-const dados = JSON.parse(fs.readFileSync(path.join(raiz, "data/animais.json"), "utf8"));
+const dados = JSON.parse(fs.readFileSync(path.join(raiz, "test/fixtures/animais.json"), "utf8"));
 const html = fs.readFileSync(path.join(raiz, "index.html"), "utf8");
 const app = fs.readFileSync(path.join(raiz, "js/app.js"), "utf8");
 const css = fs.readFileSync(path.join(raiz, "css/estilos.css"), "utf8");
-const jsonBruto = fs.readFileSync(path.join(raiz, "data/animais.json"), "utf8");
+const jsonBruto = fs.readFileSync(path.join(raiz, "test/fixtures/animais.json"), "utf8");
 
 let ok = 0;
 let falhas = 0;
@@ -37,7 +37,7 @@ function utcDiff(de, ate) {
 const porId = Object.fromEntries(dados.animais.map((animal) => [animal.id, animal]));
 const hoje = new Date(2026, 11, 5);
 
-assert(dados.animais.length === 9, "9 animais");
+assert(dados.animais.length === 10, "10 animais");
 assert(
   JSON.stringify(dados.animais.map((a) => a.nome).sort()) ===
     JSON.stringify(
@@ -47,6 +47,7 @@ assert(
         "Camponesa",
         "Discreta",
         "Evidência",
+        "Harmonia",
         "Honesta",
         "Legítima",
         "Receita",
@@ -121,9 +122,19 @@ for (const arquivo of [
   "img/animais/resenha.jpg",
   "img/animais/fecula-fiv-mutum.jpg",
   "img/animais/fabrica-fiv-de-brasilia.jpg",
+  "img/touros/feriado-fiv-da-jgva.jpg",
+  "img/touros/feron-da-estiva.jpg",
+  "img/touros/lipe-fiv-f-mutum.jpg",
+  "img/touros/rivendell-mfu-scotch.jpg",
 ]) {
-  assert(fs.existsSync(path.join(raiz, arquivo)), "arquivo " + arquivo);
+  assert(!fs.existsSync(path.join(raiz, arquivo)), "foto de rebanho fora do site " + arquivo);
 }
+assert(fs.existsSync(path.join(raiz, "img/fundo-pasto.jpg")), "fundo da entrada");
+assert(!/img\/animais|img\/touros/.test(app + css + html), "site sem jpg publico do rebanho");
+const copias = require("../scripts/copiar-fotos-org.js");
+assert(copias.MAPA.length === 13 && !copias.MAPA.some((par) => /fundo-pasto/.test(par.join(" "))), "treze copias, sem o fundo");
+assert(copias.caminhoEstavel(copias.ORG, "https://ufybfrfliuvvgxbdropf.supabase.co/storage/v1/object/public/fotos/touros/rivendell-mfu-scotch.webp").endsWith("/bulls/scotch/scotch.webp"), "scotch vai para o touro");
+assert(copias.caminhoEstavel(copias.ORG, "img/animais/discreta.jpg") === "", "jpg local nao e caminho do bucket");
 assert(dados.touros.lipe.nome === "Lipe FIV F. Mutum", "nome Lipe");
 assert(dados.touros.lipe.pai.nome === "Fardo FIV F. Mutum", "pai do Lipe");
 assert(dados.touros.feriado.raca === "Gir Leiteiro", "raça Feriado");
@@ -146,6 +157,7 @@ const pesos = {
   legitima: [460, null],
   evidencia: [460, null],
   honesta: [222, "2026-12-03"],
+  harmonia: [100, "2026-12-03"],
   boi: [180, "2026-12-03"],
   bezerro: [95, "2026-12-03"],
 };
@@ -296,6 +308,9 @@ assert(app.includes("fonts/outfit-400.ttf") && app.includes("fonts/outfit-500.tt
 const api = fs.readFileSync(path.join(raiz, "js/api.js"), "utf8");
 const supabaseCdn = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 assert(api.includes(supabaseCdn), "supabase em versão fixa");
+for (const par of copias.MAPA) {
+  assert(api.includes(par[1].slice(("organizations/" + copias.ORG + "/").length)), "site conhece " + par[1]);
+}
 assert(!/jsdelivr|unpkg|cdnjs|googleapis/i.test((app + html + api).split(supabaseCdn).join("")), "sem outro cdn");
 assert(fs.existsSync(path.join(raiz, "js/vendor/jspdf.umd.min.js")), "jsPDF no repositório");
 assert(!app.includes("Sem parto") && !app.includes("não se aplic"), "sem a frase de não se aplica");
@@ -305,20 +320,18 @@ assert(porId.boi.leite === null && porId.bezerro.leite === null, "jovens sem lei
 assert(!/<(?:script|link)[^>]+(?:src|href)=["']\//.test(html), "HTML com caminhos relativos");
 assert(html.includes('href="css/estilos.css"'), "css relativo");
 assert(html.includes('src="js/app.js"'), "js relativo");
-assert(api.includes('fetch("data/animais.json"'), "json relativo");
+assert(!api.includes('fetch("data/animais.json"'), "o site não busca o json");
 assert(!/src=["']\//.test(app) && !/href=["']\//.test(css), "sem raiz absoluta no js/css");
 assert(html.includes('lang="pt-BR"'), "idioma");
 assert(html.includes('name="color-scheme" content="light"') && css.includes("color-scheme: light"), "só claro");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");
-assert(html.includes('id="splash"') && html.includes("Rebanho Santa Terezinha") && !html.includes("Clique para abrir"), "abertura automática");
-assert(app.includes("fecharSplash") && app.includes("setTimeout(fecharSplash, 1000)"), "abertura some em um segundo");
-assert(css.includes("pointer: coarse") && css.includes("fundo-pasto.jpg") && css.includes("pulso-splash"), "estilo da abertura");
-assert(css.includes("--dur-entrar") && css.includes("--ease-entrar") && css.includes("--revelar-deslocamento"), "tempos de animação");
+assert(html.includes("Rebanho Santa Terezinha") && html.includes('id="entrada"'), "entrada com a marca");
+assert(!html.includes('id="splash"'), "sem abertura antiga");
+assert(css.includes("pointer: coarse") && css.includes("fundo-pasto.jpg"), "entrada no pasto e toque largo");
 assert(css.includes("prefers-reduced-motion: reduce"), "reduced motion");
 assert(css.includes("@media (hover: hover)"), "hover só com ponteiro");
-assert(app.includes("IntersectionObserver"), "revelar com observer");
 assert(!css.includes("transition: box-shadow") && !css.includes("transition: border-color"), "sem transitar sombra ou borda");
-assert(app.includes("formula-leite") && api.includes("Dados podem estar desatualizados"), "aviso quando o banco falha");
+assert(app.includes("formula-leite") && !api.includes('fetch("data/animais.json"'), "leite visível e sem json público");
 assert(!app.includes("14hqpoQ9RzOnXZsyOqts3vtstP7asGeHsGT99L6MEMGE") && !api.includes("googleapis"), "sem a planilha no site");
 const telaLancamento = fs.readFileSync(path.join(raiz, "js/editor/lancamento.js"), "utf8");
 assert(app.includes("data-entrar") && app.includes("data-sair") && telaLancamento.includes('data-testid="lancamento"'), "entrar e lançar");
@@ -501,6 +514,24 @@ assert(duplicadoFila.duplicado && duplicadoFila.duplicado.origem === "fila", "du
 Fila.retirar(caixa, "a");
 assert(Fila.contar(caixa) === 1 && Fila.pendentes(caixa)[0].id === idFila, "fila tira o que já foi enviado");
 assert(schema.includes("to_jsonb(new) - 'updated_at'") && schema.includes("revoke all on function public.registrar_auditoria()"), "auditoria ignora atualização vazia");
+const Persistencia = require("../js/persistencia.js");
+assert(Persistencia.persistenciaUltimaPico(null).tipo === "aberto", "persistência sem lista");
+assert(Persistencia.persistenciaUltimaPico([]).tipo === "aberto", "persistência sem pesagem");
+assert(Persistencia.persistenciaUltimaPico([{ kgDia: 18, mes: 1 }]).tipo === "aberto", "persistência ignora pesagem sem data");
+assert(Persistencia.persistenciaUltimaPico([{ data: "2026-01-01", kgDia: 0 }]).tipo === "aberto", "persistência sem pico");
+const meio = Persistencia.persistenciaUltimaPico([
+  { data: "2026-03-01", kgDia: 20 },
+  { data: "2026-06-01", kgDia: 10 },
+]);
+assert(meio.tipo === "percentual" && meio.percentual === 50 && meio.texto === "50,0%", "persistência última/pico");
+const igual = Persistencia.persistenciaUltimaPico([
+  { data: "2026-03-01", kgDia: 16 },
+  { data: "2026-04-01", kgDia: 16 },
+]);
+assert(igual.percentual === 100 && igual.texto === "100,0%", "persistência 100% quando última = pico");
+const umDia = Persistencia.persistenciaUltimaPico([{ data: "2026-12-09", kgDia: 17 }]);
+assert(umDia.percentual === 100, "uma pesagem real é o próprio pico");
+assert(app.includes("Persistência (última/pico)"), "rótulo da persistência");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
 process.exit(falhas ? 1 : 0);

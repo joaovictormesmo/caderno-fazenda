@@ -1,6 +1,6 @@
 # Rebanho Santa Terezinha
 
-Caderno do rebanho de Alexandre de Souza Martins em Jacareí, SP. O site é uma página estática, em português, para mostrar vacas, novilhas e os outros animais a clientes e visitas. Não precisa de servidor: os arquivos abrem no GitHub Pages ou em qualquer hospedagem de arquivos.
+Caderno do rebanho de Alexandre de Souza Martins em Jacareí, SP. O site é uma página estática, em português, no GitHub Pages. A visita vê só a tela de entrada. O rebanho abre depois do link enviado ao e-mail, e cada um só alcança a organização em que é membro.
 
 Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito. A mãe só aparece quando o nome foi informado; os ancestrais dessas mães continuam como “não informado”.
 
@@ -16,7 +16,7 @@ Abra `http://127.0.0.1:8765/`. Abrir o `index.html` direto no navegador não car
 
 ## Onde editar
 
-Tudo que muda no dia a dia está em [`data/animais.json`](data/animais.json). Não é preciso mexer no HTML, no CSS ou no JavaScript para incluir um animal, corrigir um peso ou preencher a genealogia.
+O rebanho mora no Supabase. Animal, pesagem, reprodução, foto, membros e preferências são gravados pela tela, com o papel de quem entrou (`owner`, `admin`, `editor` ou `viewer`). O arquivo de teste ficou em `test/fixtures/animais.json`. O site não o busca, e o endereço antigo `data/animais.json` saiu do ar.
 
 O nome da fazenda e o contato também ficam nesse arquivo:
 
@@ -55,7 +55,7 @@ Cada animal do rebanho é um objeto na lista `animais`. Campos:
 | `historico` | Partos, cios e inseminações, um por um. |
 | `leite` | Pesagens de leite, ou `null`. |
 | `genealogia` | `touro` aponta para um item de `touros`. `mae` fica `""`, ou um objeto `{ "nome", "foto", "ancestraisInformados": false }` quando só o nome e a foto da mãe são conhecidos. Avós maternos ficam `""`. |
-| `foto` | Caminho relativo, por exemplo `img/animais/discreta.jpg`, ou `""`. |
+| `foto` | No banco, o caminho estável no bucket. Vazio quando não há foto. |
 
 Modelo para um animal novo:
 
@@ -129,9 +129,9 @@ Na ficha de cada animal, **Baixar PDF** gera um arquivo neste aparelho, com o no
 
 ### Fotos
 
-As fotos dos animais ficam em `img/animais/`. Preencha `foto` com o caminho relativo, por exemplo `img/animais/discreta.jpg`. Vazio mostra o espaço “Sem foto”.
+As fotos do rebanho ficam no bucket `fotos`, sob `organizations/{organização}/`. O animal usa `animals/{id}/{id}.webp`. Mãe e ancestral sem ficha usam `ancestors/{arquivo}.webp`. O touro usa `bulls/{id}/{id}.webp`. A coluna guarda esse caminho, e a tela pede um link assinado. Vazio mostra “Sem foto”. A entrada do site usa só `img/fundo-pasto.jpg`.
 
-O arquivo `img/animais/fabrica-fiv-de-brasilia.jpg` é a Fábrica FIV de Brasília, mãe do touro Discreto FIV Cabo Verde. Esse touro ainda não entra em nenhuma árvore: falta saber de qual animal ele é pai. A foto da Fécula TE F. Mutum fica no registro que já existia, em `touros.lipe.mae`, e não num animal novo.
+A Fécula TE F. Mutum continua no registro que já existia, em `touros.lipe.mae`, não num animal novo.
 
 ### O que este site não mostra
 
@@ -206,7 +206,7 @@ A URL e a chave anon, que é pública, ficam em `js/config.js` e podem ir no Git
 
 ## Passo 2: entrar e lançar
 
-O caderno passa a ler as views do Supabase. Se o banco não responder, abre o `data/animais.json` e avisa: “Dados podem estar desatualizados”. A planilha do Google não é mais consultada.
+O caderno lê as views do Supabase só com sessão. Se o banco não responder, a tela mostra o erro. Não há fallback no JSON. A planilha do Google não é consultada.
 
 No rodapé, **Entrar** pede o e-mail e manda um link mágico. **Sair** aparece depois do login. Só quem está na tabela `editores` vê **Lançar** e, na ficha, o histórico de mudanças: a data e que foi uma conta de editor, sem o nome de quem lançou.
 
@@ -220,7 +220,7 @@ A abertura some sozinha em um segundo. A visão geral mostra, com os cálculos d
 
 O caderno fica sempre claro, no computador e no telefone. O texto escuro sobre o cartão claro é para ler no sol.
 
-Sem login, o rodapé diz que é uma visita: dá para ver e baixar a ficha, e não dá para lançar. Depois do link no e-mail, se a conta estiver em `editores`, aparece a faixa **Modo edição**. Aí entram **Lançar**, **Novo animal**, **Editar**, a foto e **Excluir**.
+Sem login, a única página é a entrada, com o nome da propriedade, a frase, o proprietário mostrado (Alexandre de Souza Martins) e a foto de fundo. Depois do link, o papel vem de `organization_members`. Titular e administração alteram a marca e os membros. Edição lança animal, evento e foto. Leitura só consulta. O `organization_id` de cada gravação sai de `organizacao_ativa()` no banco.
 
 A foto é convertida neste aparelho para WebP, com no máximo 1200 pixels de largura e cerca de 150 KB, e vai para o espaço `fotos`. O controle de enquadramento guarda a posição na ficha. Excluir pede confirmação na própria página.
 
@@ -255,3 +255,17 @@ node scripts/migrar.js
 No Windows PowerShell, use `$env:SUPABASE_URL="..."` e `$env:SUPABASE_SERVICE_ROLE_KEY="..."` no lugar do `export`.
 
 O script sobe as fotos de `img/` para o espaço `fotos`, em WebP, com no máximo 1200 pixels de largura e cerca de 150 KB. Ele não apaga nem sobrescreve o que já está no banco. Se o banco já tem animais, o comando para sem enviar nada. Para inserir só o que falta, use `node scripts/migrar.js --completar`. Isso recria o que foi excluído pelo app e ainda está no JSON ou na planilha.
+
+## Publicar esta versão
+
+Já estão no banco: `etapa3_000_backup_tabelas`, `001`, `002`, `003`, `003b`, `003c`, `004`, `005` e `006`. Não rodar de novo. Organização `f967ca99-e6b9-41e9-98fa-f51b7cd6be0b`. O frontend ainda não foi publicado e o `090` ainda não foi aplicado.
+
+As 4 fotos de animal (`discreta`, `honesta`, `legitima`, `solucao`) já estão em `organizations/…/animals/{id}/{id}.webp`. Faltam as outras 9. `fundo-pasto.webp` não entra.
+
+4. Copiar as 13, sem apagar o original, com `node scripts/copiar-fotos-org.js --copiar` (a chave de serviço só no ambiente). A lista impressa sem `--copiar` é o mapa.
+4b. `007_caminhos_fotos.sql` — troca a URL pública pelo caminho estável. Não apaga arquivo.
+5. Publicar este frontend.
+6. `090_corte_privado.sql` — só depois que o Pages estiver servindo esta versão. Ele confere as 13 cópias, uma a uma, e para se faltar alguma.
+7. Conferir, logado: as 4 vacas, as mães, a Fécula no Lipe e os 4 touros abrem por link assinado. A entrada continua com `img/fundo-pasto.jpg`.
+
+Não aplicar `090` antes da publicação. Não rodar de novo o que já está aplicado.

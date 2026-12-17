@@ -1,2234 +1,1518 @@
 import * as Api from "./api.js";
 
-"use strict";
+var C = window.CadernoCalculos;
+var P = window.CadernoPersistencia;
+var V = window.CadernoValidacoes;
+var F = window.CadernoFila;
+var Foto = window.CadernoFoto;
+var Adaptador = window.CadernoAdaptador;
 
-  var splash = document.getElementById("splash");
-  function fecharSplash() {
-    if (!splash || splash.getAttribute("data-fechando") === "1") return;
-    splash.setAttribute("data-fechando", "1");
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      splash.remove();
-      return;
-    }
-    splash.classList.add("saindo");
-    var retirar = function () {
-      if (splash.parentNode) splash.remove();
-    };
-    splash.addEventListener("transitionend", retirar);
-    window.setTimeout(retirar, 400);
+var NAV = [
+  ["painel", "Dashboard"],
+  ["rebanho", "Rebanho"],
+  ["reproducao", "Reprodução"],
+  ["leite", "Produção leiteira"],
+  ["genealogia", "Genealogia"],
+  ["touros", "Touros"],
+  ["calendario", "Calendário"],
+  ["relatorios", "Relatórios"],
+  ["admin", "Administração"],
+  ["configuracoes", "Configurações"],
+];
+
+var NOTA_INDICADORES = "Dias pós-parto = hoje − último parto, e continua depois da secagem. A janela ideal vai do 45º ao 81º dia. IEP real só quando há duas datas de parto; senão, IEP previsto = previsão de parto − último parto. — (sem prenhez) quando não há prenhez para prever. O que falta fica em aberto.";
+
+var supabase = null;
+var sessao = null;
+var papel = "";
+var orgId = "";
+var caderno = null;
+var organizacao = null;
+var membros = [];
+var auditoria = [];
+var erro = "";
+var aviso = "";
+var online = navigator.onLine;
+var menuAberto = false;
+var ui = {
+  pagina: 1,
+  ordem: "nome",
+  grupo: "",
+  busca: "",
+  de: "",
+  ate: "",
+  calModo: "mes",
+  cursor: "",
+  relatorio: "rebanho",
+  animalRel: "",
+  confirmar: "",
+  pesoId: "",
+  comparar: {},
+};
+
+function marca() {
+  return (window.CADERNO_CONFIG && window.CADERNO_CONFIG.MARCA) || {};
+}
+
+function esc(valor) {
+  return String(valor == null ? "" : valor)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function numeroPt(valor) {
+  var n = Number(valor);
+  if (!Number.isFinite(n)) return "";
+  return n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+}
+
+function isoHoje(data) {
+  var d = data || new Date();
+  var m = d.getMonth() + 1;
+  var dia = d.getDate();
+  return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (dia < 10 ? "0" : "") + dia;
+}
+
+function podeLancar() {
+  return papel === "owner" || papel === "admin" || papel === "editor";
+}
+
+function podeMarca() {
+  return papel === "owner" || papel === "admin";
+}
+
+function nomePapel(valor) {
+  if (valor === "owner") return "Titular";
+  if (valor === "admin") return "Administração";
+  if (valor === "editor") return "Edição";
+  if (valor === "viewer") return "Leitura";
+  return "em aberto";
+}
+
+function animais() {
+  return (caderno && caderno.animais) || [];
+}
+
+function eventos() {
+  return (caderno && caderno._eventos) || [];
+}
+
+function acharAnimal(id) {
+  return animais().filter(function (animal) { return animal.id === id; })[0] || null;
+}
+
+function nomeAnimal(id) {
+  var animal = acharAnimal(id);
+  return animal ? animal.nome : id;
+}
+
+function donos() {
+  var lista = caderno && caderno.fazenda && caderno.fazenda.responsaveis;
+  if (!Array.isArray(lista)) return [];
+  return lista.filter(function (nome) { return String(nome || "").trim(); });
+}
+
+function noPeriodo(iso) {
+  if (!iso) return !ui.de && !ui.ate;
+  if (ui.de && iso < ui.de) return false;
+  if (ui.ate && iso > ui.ate) return false;
+  return true;
+}
+
+function pesagensReais(animal) {
+  var lista = animal && animal.leite && animal.leite.pesagens ? animal.leite.pesagens : [];
+  return lista.filter(function (item) { return item && item.data && Number(item.kgDia) > 0; });
+}
+
+function textoPersistencia(animal) {
+  var item = P.persistenciaUltimaPico(animal && animal.leite && animal.leite.pesagens);
+  return item.tipo === "percentual" ? item.texto : "em aberto";
+}
+
+function statusDe(animal) {
+  return C.statusReprodutivo(animal, new Date()) || "em aberto";
+}
+
+function emLactacao(animal) {
+  var dl = C.diasEmLactacao(animal, new Date());
+  return !!(dl && dl.tipo === "lactacao");
+}
+
+function contarGrupo(grupo) {
+  return animais().filter(function (animal) { return animal.grupo === grupo; }).length;
+}
+
+function producaoDoDia() {
+  var hoje = isoHoje(new Date());
+  var total = 0;
+  var n = 0;
+  animais().forEach(function (animal) {
+    pesagensReais(animal).forEach(function (item) {
+      if (item.data === hoje) {
+        total += Number(item.kgDia);
+        n += 1;
+      }
+    });
+  });
+  if (!n) return null;
+  return { total: total, n: n };
+}
+
+function mediaUltimas() {
+  var soma = 0;
+  var n = 0;
+  animais().forEach(function (animal) {
+    var item = P.persistenciaUltimaPico(animal.leite && animal.leite.pesagens);
+    if (item.tipo !== "percentual") return;
+    soma += item.ultima;
+    n += 1;
+  });
+  if (!n) return null;
+  return { media: soma / n, n: n };
+}
+
+function proximos(limite) {
+  var hoje = new Date();
+  var partos = window.CadernoHoje.partos(C, animais(), hoje).filter(function (item) { return item.dias <= limite; });
+  var secagens = window.CadernoHoje.secagens(C, animais(), hoje).filter(function (item) { return item.dias <= limite; });
+  var retornos = window.CadernoHoje.retornos(C, animais(), hoje).filter(function (item) { return item.falta <= limite; });
+  return { partos: partos, secagens: secagens, retornos: retornos };
+}
+
+function barras(pares) {
+  var maximo = 1;
+  pares.forEach(function (par) { if (par[1] > maximo) maximo = par[1]; });
+  var largura = 320;
+  var altura = pares.length * 28 + 8;
+  var corpo = pares.map(function (par, indice) {
+    var y = 8 + indice * 28;
+    var w = Math.max(2, Math.round((par[1] / maximo) * 180));
+    return '<text x="0" y="' + (y + 14) + '" font-size="12">' + esc(par[0]) + '</text>' +
+      '<rect x="130" y="' + y + '" width="' + w + '" height="16" fill="#1f3d32"></rect>' +
+      '<text x="' + (136 + w) + '" y="' + (y + 13) + '" font-size="12">' + esc(String(par[1])) + "</text>";
+  }).join("");
+  return '<svg class="grafico" viewBox="0 0 ' + largura + " " + altura + '" role="img">' + corpo + "</svg>";
+}
+
+function linhaCurva(animal) {
+  var curva = C.pontosCurva(animal);
+  if (!curva || curva.tipo !== "curva" || !curva.pontos.length) return "";
+  var pontos = curva.pontos;
+  var maxKg = 1;
+  var maxDl = 1;
+  pontos.forEach(function (ponto) {
+    if (ponto.kg > maxKg) maxKg = ponto.kg;
+    if (ponto.dl > maxDl) maxDl = ponto.dl;
+  });
+  var d = pontos.map(function (ponto) {
+    var x = 20 + (ponto.dl / maxDl) * 260;
+    var y = 90 - (ponto.kg / maxKg) * 70;
+    return x + "," + y;
+  }).join(" ");
+  return '<svg class="grafico" viewBox="0 0 300 100" role="img" aria-label="Curva de ' + esc(animal.nome) + '">' +
+    '<polyline fill="none" stroke="#1f3d32" stroke-width="2" points="' + d + '"></polyline></svg>';
+}
+
+function lerRota() {
+  var bruto = decodeURIComponent(String(location.hash || "#painel").replace(/^#/, ""));
+  if (!bruto || bruto === "visao") return { nome: "painel" };
+  if (bruto === "novo") return { nome: "rebanho", novo: true };
+  if (bruto === "lancar") return { nome: "rebanho", lancar: true };
+  if (bruto.indexOf("animal/") === 0) {
+    var partes = bruto.split("/");
+    return { nome: "animal", id: partes[1], aba: partes[2] || "resumo" };
   }
-  if (splash) window.setTimeout(fecharSplash, 1000);
+  if (bruto.indexOf("touro/") === 0) return { nome: "touros", id: bruto.slice(6) };
+  var ok = NAV.some(function (item) { return item[0] === bruto; });
+  return { nome: ok ? bruto : "painel" };
+}
 
-  var C = window.CadernoCalculos;
-  var V = window.CadernoValidacoes;
-  var F = window.CadernoFila;
-  var app = document.getElementById("app");
-  var caderno = null;
-  var supabase = null;
-  var sessao = null;
-  var editorAtivo = false;
-  var entrarAberto = false;
-  var entrarAviso = "";
-  var salvando = false;
-  var lancamentoUi = { animalId: "", tipo: "", data: "", kg: "", touro: "", aviso: "", duplicado: null };
-  var cadastroUi = { aviso: "", confirmar: false, posicao: 30 };
+function htmlLogin() {
+  var m = marca();
+  return '<main class="login" id="entrada" data-testid="entrada">' +
+    '<section class="login-cartao">' +
+    "<h1>" + esc(m.nome || "Caderno") + "</h1>" +
+    '<p class="frase">' + esc(m.frase || "") + "</p>" +
+    "<p>Proprietário</p><p class=\"dono\">" + esc(m.proprietario || "em aberto") + "</p>" +
+    '<form data-form="entrar">' +
+    '<label for="entrar-email">E-mail</label>' +
+    '<input id="entrar-email" class="campo" type="email" name="email" autocomplete="email" required>' +
+    '<button class="botao" type="submit" data-entrar>Enviar link</button>' +
+    (aviso ? '<p role="status">' + esc(aviso) + "</p>" : "") +
+    "</form></section></main>";
+}
 
-  var ABAS = [
-    { id: "vacas", nome: "Vacas leiteiras" },
-    { id: "novilhas", nome: "Novilhas" },
-    { id: "bezerros", nome: "Bezerros" },
-    { id: "bois", nome: "Bois" },
-  ];
+function htmlTopo(rota) {
+  var nome = (caderno && caderno.fazenda && caderno.fazenda.nome) || marca().nome || "Caderno";
+  var avisos = proximos(14);
+  var nAvisos = avisos.partos.length + avisos.secagens.length + avisos.retornos.length;
+  var email = sessao && sessao.user ? sessao.user.email : "";
+  return '<header class="topo">' +
+    '<button type="button" class="botao secundario menu-botao" data-acao="menu">Menu</button>' +
+    "<h1>" + esc(nome) + "</h1>" +
+    '<input class="campo busca" type="search" placeholder="Buscar animal" value="' + esc(ui.busca) + '" data-busca>' +
+    '<button type="button" class="botao secundario" data-acao="avisos">Avisos (' + nAvisos + ")</button>" +
+    '<span class="conexao' + (online ? "" : " off") + '">' + (online ? "Conectado" : "Sem conexão") + "</span>" +
+    "<span>" + esc(email) + " · " + esc(nomePapel(papel)) + "</span>" +
+    (podeLancar() ? '<a class="botao" href="#lancar">Lançar</a><a class="botao secundario" href="#novo">Novo animal</a>' : "") +
+    '<button type="button" class="botao secundario" data-sair>Sair</button>' +
+    "</header>";
+}
 
-  var NAV = [{ id: "visao", nome: "Visão geral" }].concat(ABAS);
-  var modoLeite = "ultima";
+function htmlMenu(rota) {
+  var nome = (caderno && caderno.fazenda && caderno.fazenda.nome) || marca().nome || "";
+  var local = (caderno && caderno.fazenda && caderno.fazenda.local) || marca().frase || "";
+  var links = NAV.map(function (item) {
+    var ativo = rota.nome === item[0] || (item[0] === "rebanho" && rota.nome === "animal");
+    return '<a href="#' + item[0] + '"' + (ativo ? ' class="ativo"' : "") + ">" + esc(item[1]) + "</a>";
+  }).join("");
+  return '<nav class="menu">' +
+    '<div class="marca-menu"><strong>' + esc(nome) + "</strong><span>" + esc(local) + "</span></div>" +
+    links + "</nav>";
+}
 
-  var VOLTAR = {
-    vacas: "Voltar às vacas leiteiras",
-    novilhas: "Voltar às novilhas",
-    bezerros: "Voltar aos bezerros",
-    bois: "Voltar aos bois",
+function cartaoNumero(titulo, valor) {
+  var texto = valor == null || valor === "" ? "em aberto" : String(valor);
+  return '<article class="cartao"><h3>' + esc(titulo) + '</h3><p class="numero">' + esc(texto) + "</p></article>";
+}
+
+function htmlPainel() {
+  var dia = producaoDoDia();
+  var media = mediaUltimas();
+  var prenhes = animais().filter(function (animal) { return C.emGestacao(animal); }).length;
+  var vazias = animais().filter(function (animal) { return C.statusReprodutivo(animal, new Date()) === "Vazia"; }).length;
+  var lactacao = animais().filter(emLactacao).length;
+  var avisos = proximos(30);
+  var resumo = C.resumoIndicadores(animais(), new Date());
+  var porData = {};
+  eventos().forEach(function (evento) {
+    if (evento.tipo !== "pesagem_leite" || !evento.data || !noPeriodo(evento.data)) return;
+    porData[evento.data] = (porData[evento.data] || 0) + Number(evento.kg || 0);
+  });
+  var serie = Object.keys(porData).sort().map(function (data) {
+    return [C.formatarData(data), Math.round(porData[data] * 10) / 10];
+  });
+  var meses = {};
+  eventos().forEach(function (evento) {
+    if (!evento.data || !noPeriodo(evento.data)) return;
+    var chave = evento.data.slice(0, 7);
+    meses[chave] = (meses[chave] || 0) + 1;
+  });
+  var atividade = Object.keys(meses).sort().map(function (chave) { return [chave, meses[chave]]; });
+  var persistencias = animais().map(function (animal) {
+    return [animal.nome, textoPersistencia(animal), animal.id];
+  }).filter(function (item) { return item[1] !== "em aberto"; });
+  return '<section data-testid="painel">' +
+    '<div class="ferramentas"><label>De <input class="campo" type="date" data-periodo="de" value="' + esc(ui.de) + '"></label>' +
+    '<label>Até <input class="campo" type="date" data-periodo="ate" value="' + esc(ui.ate) + '"></label></div>' +
+    '<div class="metricas">' +
+    cartaoNumero("Animais", animais().length) +
+    cartaoNumero("Vacas", contarGrupo("vacas")) +
+    cartaoNumero("Novilhas", contarGrupo("novilhas")) +
+    cartaoNumero("Bezerros", contarGrupo("bezerros")) +
+    cartaoNumero("Bois", contarGrupo("bois")) +
+    cartaoNumero("Em lactação", lactacao) +
+    cartaoNumero("Prenhes", prenhes) +
+    cartaoNumero("Vazias", vazias) +
+    cartaoNumero("Produção do dia", dia ? numeroPt(dia.total) + " kg" : "em aberto") +
+    cartaoNumero("Média das últimas pesagens", media ? numeroPt(media.media) + " kg" : "em aberto") +
+    "</div>" +
+    '<div class="grade-2">' +
+    '<article class="cartao"><h2>Composição atual</h2>' +
+    barras([["Vacas", contarGrupo("vacas")], ["Novilhas", contarGrupo("novilhas")], ["Bezerros", contarGrupo("bezerros")], ["Bois", contarGrupo("bois")]]) +
+    '<p class="nota">Série histórica de cabeças: em aberto.</p></article>' +
+    '<article class="cartao"><h2>Próximos partos</h2>' + listaAvisos(avisos.partos, "dias") +
+    "<h3>Próximas secagens</h3>" + listaAvisos(avisos.secagens, "dias") + "</article>" +
+    "</div>" +
+    '<div class="grade-2">' +
+    '<article class="cartao"><h2>Produção leiteira</h2>' + (serie.length ? barras(serie.slice(-12)) : '<p class="em-aberto">em aberto</p>') +
+    '<p class="nota">Soma, por data, das pesagens de leite que têm data. O filtro acima vale para este gráfico.</p></article>' +
+    '<article class="cartao"><h2>Reprodução</h2>' +
+    barras([["Aguardando", resumo.aguardando], ["Na janela", resumo.naJanela], ["Passou", resumo.passou], ["Prenhe na meta", resumo.prenheDentro], ["Prenhe fora", resumo.prenheFora]]) +
+    "</article></div>" +
+    '<article class="cartao"><h2>Curvas de lactação</h2>' + htmlCurvas() + "</article>" +
+    '<article class="cartao"><h2>Histórico de atividades</h2>' + (atividade.length ? barras(atividade) : '<p class="em-aberto">em aberto</p>') + "</article>" +
+    '<article class="cartao"><h2>Persistência (última/pico)</h2>' +
+    (persistencias.length ? "<ul>" + persistencias.map(function (item) {
+      return '<li><a href="#animal/' + esc(item[2]) + '/producao">' + esc(item[0]) + "</a> " + esc(item[1]) + "</li>";
+    }).join("") + "</ul>" : '<p class="em-aberto">em aberto</p>') +
+    "</article></section>";
+}
+
+function listaAvisos(lista, campo) {
+  if (!lista.length) return '<p class="em-aberto">em aberto</p>';
+  return "<ul>" + lista.map(function (item) {
+    return '<li><a href="#animal/' + esc(item.id) + '">' + esc(item.nome) + "</a> " + esc(item.data) + " · " + esc(item[campo]) + " dias</li>";
+  }).join("") + "</ul>";
+}
+
+function htmlCurvas() {
+  var blocos = animais().map(function (animal) {
+    var svg = linhaCurva(animal);
+    if (!svg) return "";
+    return "<h3>" + esc(animal.nome) + "</h3>" + svg;
+  }).join("");
+  return blocos || '<p class="em-aberto">em aberto</p>';
+}
+
+function animaisVisiveis() {
+  var termo = ui.busca.trim().toLocaleLowerCase("pt-BR");
+  var lista = animais().filter(function (animal) {
+    if (ui.grupo && animal.grupo !== ui.grupo) return false;
+    if (!termo) return true;
+    return (animal.nome || "").toLocaleLowerCase("pt-BR").indexOf(termo) >= 0 ||
+      String(animal.numero == null ? "" : animal.numero).indexOf(termo) >= 0;
+  });
+  lista.sort(function (a, b) {
+    var va = ui.ordem === "numero" ? (a.numero || 0) : ui.ordem === "grupo" ? a.grupo : a.nome;
+    var vb = ui.ordem === "numero" ? (b.numero || 0) : ui.ordem === "grupo" ? b.grupo : b.nome;
+    if (va < vb) return -1;
+    if (va > vb) return 1;
+    return 0;
+  });
+  return lista;
+}
+
+function htmlRebanho(rota) {
+  if (rota && rota.novo) return htmlFormAnimal(null);
+  if (rota && rota.lancar) return htmlLancamento();
+  var lista = animaisVisiveis();
+  var tamanho = 12;
+  var paginas = Math.max(1, Math.ceil(lista.length / tamanho));
+  if (ui.pagina > paginas) ui.pagina = paginas;
+  var fatia = lista.slice((ui.pagina - 1) * tamanho, ui.pagina * tamanho);
+  var linhas = fatia.map(function (animal) {
+    var peso = ui.pesoId === animal.id
+      ? '<form data-form="peso" data-id="' + esc(animal.id) + '"><input class="campo" name="kg" inputmode="decimal" required><input class="campo" type="date" name="data" value="' + isoHoje(new Date()) + '" required><button class="botao" type="submit">Salvar peso</button></form>'
+      : esc(animal.pesoKg == null ? "em aberto" : numeroPt(animal.pesoKg) + " kg") +
+        (podeLancar() ? ' <button type="button" class="botao secundario" data-acao="editar-peso" data-id="' + esc(animal.id) + '">Peso</button>' : "");
+    return "<tr><td><a href=\"#animal/" + esc(animal.id) + "\">" + esc(animal.nome) + "</a></td><td>" +
+      esc(animal.grupo) + "</td><td>" + esc(statusDe(animal)) + "</td><td>" + peso + "</td><td>" +
+      esc(textoPersistencia(animal)) + "</td></tr>";
+  }).join("");
+  return '<section data-testid="rebanho">' +
+    '<div class="ferramentas">' +
+    '<select class="campo" data-grupo><option value="">Todos</option>' +
+    ["vacas", "novilhas", "bezerros", "bois"].map(function (grupo) {
+      return '<option value="' + grupo + '"' + (ui.grupo === grupo ? " selected" : "") + ">" + grupo + "</option>";
+    }).join("") + "</select>" +
+    '<select class="campo" data-ordem><option value="nome">Nome</option><option value="numero"' + (ui.ordem === "numero" ? " selected" : "") + '>Número</option><option value="grupo"' + (ui.ordem === "grupo" ? " selected" : "") + ">Grupo</option></select>" +
+    "</div>" +
+    '<div class="tabela-wrap"><table><thead><tr><th>Animal</th><th>Grupo</th><th>Situação</th><th>Peso</th><th>Persistência (última/pico)</th></tr></thead><tbody>' +
+    (linhas || '<tr><td colspan="5">em aberto</td></tr>') +
+    "</tbody></table></div>" +
+    '<div class="paginas"><button type="button" class="botao secundario" data-acao="pagina" data-delta="-1">Anterior</button><span>' +
+    ui.pagina + " / " + paginas + '</span><button type="button" class="botao secundario" data-acao="pagina" data-delta="1">Próxima</button></div>' +
+    "</section>";
+}
+
+function htmlLancamento() {
+  return window.CadernoLancamento.htmlLancamento({
+    editor: podeLancar(),
+    animais: animais(),
+    ui: ui.lancamento || { data: isoHoje(new Date()) },
+    pendente: F.contar(localStorage) ? F.contar(localStorage) + " lançamento(s) neste aparelho" : "",
+  });
+}
+
+function htmlFormAnimal(animal) {
+  if (!podeLancar()) return '<p>A leitura não altera o cadastro.</p>';
+  return window.CadernoCadastro.htmlFormulario(animal, {
+    aviso: aviso,
+    confirmar: ui.confirmar === (animal && animal.id),
+  }) + (animal ? htmlFotoForm(animal) : "");
+}
+
+function htmlFotoForm(animal) {
+  return '<form data-form="foto" data-id="' + esc(animal.id) + '">' +
+    '<label>Foto <input class="campo" type="file" name="arquivo" accept="image/*"></label>' +
+    '<label>Enquadramento <input class="campo" type="range" name="posicao" min="0" max="100" value="30"></label>' +
+    '<button class="botao" type="submit">Enviar foto</button></form>';
+}
+
+function htmlAnimal(rota) {
+  var animal = acharAnimal(rota.id);
+  if (!animal) return "<p>Animal não encontrado.</p>";
+  var abas = ["resumo", "cadastro", "reproducao", "producao", "pesagens", "genealogia", "historico", "observacoes"];
+  var nomes = {
+    resumo: "Resumo", cadastro: "Cadastro", reproducao: "Reprodução", producao: "Produção",
+    pesagens: "Pesagens", genealogia: "Genealogia", historico: "Histórico", observacoes: "Observações",
   };
+  var nav = abas.map(function (aba) {
+    return '<a href="#animal/' + esc(animal.id) + "/" + aba + '"' + (rota.aba === aba ? ' class="ativo"' : "") + ">" + nomes[aba] + "</a>";
+  }).join("");
+  return '<article data-testid="detalhe">' +
+    '<div class="acoes"><a href="#rebanho">Rebanho</a>' +
+    '<button type="button" class="botao" data-acao="pdf" data-id="' + esc(animal.id) + '">Baixar PDF</button>' +
+    (podeLancar() ? '<a href="#animal/' + esc(animal.id) + '/cadastro">Editar</a>' : "") +
+    "</div>" + htmlFotoAnimal(animal) + "<h2>" + esc(animal.nome) + "</h2>" +
+    '<nav class="abas">' + nav + "</nav>" + mioloAnimal(animal, rota.aba) + "</article>";
+}
 
-  function esc(valor) {
-    return String(valor ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+function htmlFotoAnimal(animal) {
+  if (!animal.foto) return '<p class="em-aberto">Sem foto</p>';
+  return '<img class="foto-animal" alt="" data-foto-caminho="' + esc(animal.foto) + '" src="">';
+}
+
+function mioloAnimal(animal, aba) {
+  if (aba === "cadastro") return htmlFormAnimal(animal) + (ui.confirmar === animal.id ? htmlConfirma(animal) : "");
+  if (aba === "reproducao") return htmlBlocoRepro(animal) + (podeLancar() ? htmlFormRepro(animal.id) : "");
+  if (aba === "producao") return htmlBlocoLeite(animal);
+  if (aba === "pesagens") return htmlPesagens(animal);
+  if (aba === "genealogia") return htmlArvore(animal);
+  if (aba === "historico") return htmlHistorico(animal) + htmlAuditoriaAnimal(animal.id);
+  if (aba === "observacoes") return "<p>" + esc(animal.observacoes || "em aberto") + "</p>" + (podeLancar() ? htmlFormObs(animal.id) : "");
+  var dl = C.diasEmLactacao(animal, new Date());
+  return "<dl><dt>Categoria</dt><dd>" + esc(animal.categoria || "em aberto") + "</dd>" +
+    "<dt>Situação</dt><dd>" + esc(statusDe(animal)) + "</dd>" +
+    "<dt>Persistência (última/pico)</dt><dd>" + esc(textoPersistencia(animal)) + "</dd>" +
+    "<dt>Dias em lactação</dt><dd>" + (dl && dl.tipo === "lactacao" ? esc(String(dl.dias)) : "em aberto") + "</dd></dl>" +
+    '<p class="nota">' + esc(NOTA_INDICADORES) + "</p>";
+}
+
+function htmlConfirma(animal) {
+  return '<div class="dialogo"><p>Excluir ' + esc(animal.nome) + '?</p>' +
+    '<button type="button" class="botao alerta" data-acao="excluir" data-id="' + esc(animal.id) + '">Excluir</button> ' +
+    '<button type="button" class="botao secundario" data-acao="cancelar-excluir">Cancelar</button></div>';
+}
+
+function htmlBlocoRepro(animal) {
+  var datas = C.datasReprodutivas(animal, new Date());
+  var ind = C.indicadoresRepro(animal, new Date());
+  var iep = "em aberto";
+  if (ind && ind.iep && ind.iep.tipo === "sem-prenhez") iep = "— (sem prenhez)";
+  else if (ind && ind.iep && ind.iep.dias != null) iep = ind.iep.dias + " dias";
+  if (!datas) {
+    return "<p>Previsão de parto: em aberto.</p><p>Secagem: em aberto.</p><p>Conferência IA+21: em aberto.</p><p>IEP: " + esc(iep) + "</p>";
   }
+  return "<dl><dt>IA</dt><dd>" + esc(C.formatarData(animal.dataIA) || "em aberto") + "</dd>" +
+    "<dt>Conferência IA+21</dt><dd>" + esc(C.formatarData(C.paraISO(datas.retorno))) + "</dd>" +
+    "<dt>Previsão de parto</dt><dd>" + esc(C.formatarData(C.paraISO(datas.parto))) + "</dd>" +
+    "<dt>Secagem</dt><dd>" + esc(C.formatarData(C.paraISO(datas.secagem))) + "</dd>" +
+    "<dt>IEP</dt><dd>" + esc(iep) + "</dd></dl>" + htmlHistorico(animal);
+}
 
-  function emBranco(valor) {
-    return valor === null || valor === undefined || String(valor).trim() === "";
+function htmlFormRepro(animalId) {
+  return '<form data-form="repro" data-id="' + esc(animalId || "") + '">' +
+    (animalId ? "" : '<label>Animal <select class="campo" name="animal" required>' + opcoesAnimais() + "</select></label>") +
+    '<label>Tipo <select class="campo" name="tipo"><option value="ia">IA</option><option value="cio">Cio</option><option value="servico">Serviço</option><option value="diagnostico">Diagnóstico</option><option value="parto">Parto</option></select></label>' +
+    '<label>Data <input class="campo" type="date" name="data" required value="' + isoHoje(new Date()) + '"></label>' +
+    '<label>Touro ou texto <input class="campo" name="touro"></label>' +
+    '<label>Anotação <input class="campo" name="anotacao"></label>' +
+    '<button class="botao" type="submit">Salvar reprodução</button></form>';
+}
+
+function htmlBlocoLeite(animal) {
+  var detalhe = C.detalheLeite(animal, new Date());
+  var acum = C.producaoAcumulada(animal, new Date());
+  var formula = "";
+  if (detalhe) {
+    var lista = detalhe.pesagens.map(function (item) { return numeroPt(item.kgDia); }).join(" + ");
+    formula = '<p class="nota" data-testid="formula-leite">Média = soma das pesagens ÷ nº de pesagens = (' +
+      esc(lista) + ") ÷ " + detalhe.n + " = " + esc(numeroPt(detalhe.media)) + " kg/dia</p>";
   }
+  return "<dl><dt>Última pesagem com data</dt><dd>" + esc(textoPersistencia(animal) === "em aberto" && !pesagensReais(animal).length ? "em aberto" : ultimaReal(animal)) + "</dd>" +
+    "<dt>Pico com data</dt><dd>" + esc(picoReal(animal)) + "</dd>" +
+    "<dt>Persistência (última/pico)</dt><dd>" + esc(textoPersistencia(animal)) + "</dd>" +
+    "<dt>Média</dt><dd>" + (detalhe ? esc(numeroPt(detalhe.media) + " kg/dia") : "em aberto") + "</dd>" +
+    "<dt>Produção acumulada estimada</dt><dd>" + (acum ? esc(numeroPt(acum.kg) + " kg, estimada") : "em aberto") + "</dd></dl>" +
+    formula + '<p class="nota">Pesagem com data entra na persistência. Valor sem data permanece no histórico e não vira pico. A acumulada é estimada: média × dias em lactação.</p>' +
+    linhaCurva(animal) + htmlPesagens(animal);
+}
 
-  function traco() {
-    return '<span class="em-branco"><span aria-hidden="true">—</span><span class="sr-only">em branco</span></span>';
+function ultimaReal(animal) {
+  var item = P.persistenciaUltimaPico(animal.leite && animal.leite.pesagens);
+  if (item.tipo !== "percentual") return "em aberto";
+  return numeroPt(item.ultima) + " kg em " + C.formatarData(item.dataUltima);
+}
+
+function picoReal(animal) {
+  var item = P.persistenciaUltimaPico(animal.leite && animal.leite.pesagens);
+  if (item.tipo !== "percentual") return "em aberto";
+  return numeroPt(item.pico) + " kg";
+}
+
+function htmlPesagens(animal) {
+  var lista = (animal.leite && animal.leite.pesagens) || [];
+  var pesos = eventos().filter(function (evento) {
+    return evento.animal_id === animal.id && (evento.tipo === "pesagem_peso" || evento.tipo === "pesagem_leite");
+  });
+  var linhas = lista.map(function (item) {
+    var real = item.data ? "Pesagem" : "Sem data";
+    return "<tr><td>" + esc(item.data ? C.formatarData(item.data) : "mês " + (item.mes || "")) + "</td><td>" +
+      esc(numeroPt(item.kgDia)) + "</td><td>" + real + "</td></tr>";
+  }).join("");
+  var form = podeLancar()
+    ? '<form data-form="leite" data-id="' + esc(animal.id) + '"><label>Data <input class="campo" type="date" name="data" required value="' + isoHoje(new Date()) + '"></label><label>Kg <input class="campo" name="kg" inputmode="decimal" required></label><button class="botao" type="submit">Lançar leite</button></form>'
+    : "";
+  return form + '<div class="tabela-wrap"><table><thead><tr><th>Data</th><th>Kg/dia</th><th>Origem</th></tr></thead><tbody>' +
+    (linhas || '<tr><td colspan="3">em aberto</td></tr>') + "</tbody></table></div>" +
+    (pesos.length ? "<p class=\"nota\">" + pesos.length + " lançamentos de peso ou leite no banco.</p>" : "");
+}
+
+function pessoa(valor) {
+  if (!valor) return "não informado";
+  if (typeof valor === "string") return valor.trim() || "não informado";
+  var nome = valor.nome || valor.registro || "";
+  return String(nome).trim() || "não informado";
+}
+
+function htmlArvore(animal) {
+  var g = animal.genealogia || {};
+  var touros = (caderno && caderno.touros) || {};
+  var touro = g.touro && touros[g.touro] ? touros[g.touro] : null;
+  var bisavos = touro && touro.bisavos ? touro.bisavos : {};
+  function fotoDe(valor) {
+    if (!valor || typeof valor !== "object" || !valor.foto) return "";
+    return '<img class="foto-animal" alt="" data-foto-caminho="' + esc(valor.foto) + '" src="">';
   }
-
-  function numeroPt(valor) {
-    return Number(valor).toLocaleString("pt-BR", {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 1,
-    });
+  function no(titulo, texto, extra, foto) {
+    return '<div class="no"><strong>' + esc(titulo) + "</strong><span>" + esc(texto || "não informado") + "</span>" +
+      (extra ? "<small>" + esc(extra) + "</small>" : "") + fotoDe(foto) + "</div>";
   }
+  var pai = touro ? [touro.nome, touro.raca, touro.registro, touro.central].filter(Boolean).join(" · ") : "não informado";
+  var mae = pessoa(g.mae);
+  return '<div class="arvore"><div class="nivel">' + no("Animal", animal.nome, animal.raca || "raça não informada") + "</div>" +
+    '<div class="nivel">' + no("Pai", pai, touro && touro.central, touro) + no("Mãe", mae, "", g.mae) + "</div>" +
+    '<div class="nivel">' +
+    no("Avô paterno", pessoa(touro && touro.pai), "", touro && touro.pai) +
+    no("Avó paterna", pessoa(touro && touro.mae), "", touro && touro.mae) +
+    no("Avô materno", pessoa(g.avoMaterno), "", { foto: g.avoMaternoFoto }) +
+    no("Avó materna", pessoa(g.avoMaterna), "", { foto: g.avoMaternaFoto }) +
+    "</div><div class=\"nivel\">" +
+    [
+      ["paternoPai", "Bisavô paterno"],
+      ["paternoMae", "Bisavó paterna"],
+      ["paternaPai", "Bisavô da avó paterna"],
+      ["paternaMae", "Bisavó da avó paterna"],
+      ["maternoPai", "Bisavô materno"],
+      ["maternoMae", "Bisavó materna"],
+      ["maternaPai", "Bisavô da avó materna"],
+      ["maternaMae", "Bisavó da avó materna"],
+    ].map(function (par) {
+      return no(par[1], pessoa(bisavos[par[0]]), "", bisavos[par[0]]);
+    }).join("") +
+    "</div></div>";
+}
 
-  function srcSegura(src) {
-    if (!src) return "";
-    var texto = String(src).trim();
-    if (/^(javascript|data):/i.test(texto)) return "";
-    return texto;
-  }
+function htmlHistorico(animal) {
+  var itens = (animal.historico || []).map(function (item) {
+    return "<li>" + esc(item.rotulo || item.tipo) + " · " + esc(item.data ? C.formatarData(item.data) : "em aberto") +
+      (item.touro ? " · " + esc(item.touro) : "") + "</li>";
+  }).join("");
+  return itens ? "<ul>" + itens + "</ul>" : '<p class="em-aberto">em aberto</p>';
+}
 
-  function classePill(status) {
-    if (status === "Gestação") return "pill pill-ok";
-    if (status === "Vazia") return "pill pill-vazia";
-    if (status === "Secagem / Próximo parto") return "pill pill-seca";
-    if (status === "Parto realizado") return "pill pill-feito";
-    return "pill";
-  }
+function htmlFormObs(animalId) {
+  return '<form data-form="obs" data-id="' + esc(animalId) + '"><label>Observação <textarea class="campo" name="texto" required></textarea></label><button class="botao" type="submit">Salvar observação</button></form>';
+}
 
-  function rota() {
-    return window.CadernoRotas.rota(location.hash || "");
-  }
+function htmlAuditoriaAnimal(animalId) {
+  return '<p class="nota" data-auditoria="' + esc(animalId) + '">Histórico de mudanças: carregando…</p>';
+}
 
-  function contatoHtml(contato) {
-    if (emBranco(contato)) return '<p class="contato">Contato a definir</p>';
-    var texto = String(contato).trim();
-    var href = "";
-    if (texto.indexOf("@") !== -1 && texto.indexOf(" ") === -1) href = "mailto:" + texto;
-    else if (/^https?:\/\//i.test(texto)) href = texto;
-    else if (/^[+0-9()\s.-]{8,}$/.test(texto)) href = "tel:" + texto.replace(/\s/g, "");
-    if (!href) return '<p class="contato">' + esc(texto) + "</p>";
-    return '<p class="contato"><a href="' + esc(href) + '">' + esc(texto) + "</a></p>";
-  }
+function htmlReproducao() {
+  var linhas = animais().map(function (animal) {
+    var datas = C.datasReprodutivas(animal, new Date());
+    return "<tr><td><a href=\"#animal/" + esc(animal.id) + "/reproducao\">" + esc(animal.nome) + "</a></td><td>" +
+      esc(statusDe(animal)) + "</td><td>" + esc(datas ? C.formatarData(C.paraISO(datas.parto)) : "em aberto") + "</td><td>" +
+      esc(datas ? C.formatarData(C.paraISO(datas.secagem)) : "em aberto") + "</td><td>" +
+      esc(datas ? C.formatarData(C.paraISO(datas.retorno)) : "em aberto") + "</td></tr>";
+  }).join("");
+  return "<section><h2>Reprodução</h2>" + (podeLancar() ? htmlFormRepro("") : "") +
+    '<div class="tabela-wrap"><table><thead><tr><th>Animal</th><th>Situação</th><th>Parto previsto</th><th>Secagem</th><th>IA+21</th></tr></thead><tbody>' +
+    linhas + "</tbody></table></div><p class=\"nota\">" + esc(NOTA_INDICADORES) + "</p></section>";
+}
 
-  function iconFoto() {
-    return (
-      '<div class="foto-vazia">' +
-      '<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true">' +
-      '<rect x="7" y="11" width="32" height="24" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/>' +
-      '<circle cx="17" cy="20" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/>' +
-      '<path d="M11 31l8-7 6 5 4-3 6 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>' +
-      "</svg>" +
-      "<span>Sem foto</span>" +
-      "</div>"
-    );
-  }
-
-  function attrPosicao(registro) {
-    var pos = registro && typeof registro.fotoPosicao === "string" ? registro.fotoPosicao.trim() : "";
-    if (!/^center \d{1,3}%$/.test(pos)) return "";
-    return ' style="object-position: ' + pos + '"';
-  }
-
-  function htmlFoto(registro, classeExtra) {
-    var src = srcSegura(registro && registro.foto);
-    var classe = "foto" + (classeExtra ? " " + classeExtra : "");
-    if (!src) return '<div class="' + classe + '">' + iconFoto() + "</div>";
-    var alt = "Foto de " + ((registro && registro.nome) || "animal");
-    return (
-      '<div class="' + classe + '">' +
-      '<img src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy" decoding="async" sizes="(max-width: 720px) 100vw, 320px"' + attrPosicao(registro) + ">" +
-      "</div>"
-    );
-  }
-
-  function resumoGrupo(id, quantidade) {
-    var nomes = {
-      vacas: ["vaca leiteira", "vacas leiteiras"],
-      novilhas: ["novilha", "novilhas"],
-      bezerros: ["bezerro", "bezerros"],
-      bois: ["boi", "bois"],
-    };
-    var par = nomes[id];
-    if (!par || !quantidade) return "";
-    return "<strong>" + quantidade + "</strong> " + (quantidade === 1 ? par[0] : par[1]);
-  }
-
-  function animaisDoGrupo(grupo) {
-    return (caderno.animais || []).filter(function (animal) {
-      return animal.grupo === grupo;
-    });
-  }
-
-  function htmlCartao(animal) {
-    var hoje = new Date();
-    var status = C.statusReprodutivo(animal, hoje);
-    var datas = C.datasReprodutivas(animal, hoje);
-    var dias = datas ? C.textoDias(datas.dias) : null;
-    var raca = emBranco(animal.raca) ? "" : '<p class="raca">' + esc(animal.raca) + "</p>";
-    var pill = status ? '<span class="' + classePill(status) + '">' + esc(status) + "</span>" : "";
-    var brinco = animal.numero != null ? '<span class="brinco">' + esc(animal.numero) + "</span>" : "";
-    var peso = emBranco(animal.pesoKg) ? "" : esc(numeroPt(animal.pesoKg)) + " kg";
-    if (animal.dataPesagem) peso += " · " + esc(C.formatarData(animal.dataPesagem));
-    var extra = "";
-    if (dias) {
-      extra =
-        '<p class="dias-card"><strong>' + esc(dias.numero) + "</strong> " + esc(dias.legenda) + "</p>" +
-        '<p class="prev">Parto previsto em ' + esc(C.formatarData(C.paraISO(datas.parto))) + "</p>";
-    } else if (status === "Vazia") {
-      extra = '<p class="prev">Sem previsão de parto</p>';
-    }
-    extra += htmlLinhaDl(animal, hoje);
-    var contaLeite = textoCalculoLeite(animal, hoje);
-    if (contaLeite) extra += '<p class="dl ultima-pesagem">' + esc(contaLeite.ultima) + "</p>";
-    extra += htmlCurva(animal, false);
-    extra += htmlIndicadoresCard(animal, hoje);
-    return (
-      '<a class="cartao" data-animal="' + esc(animal.id) + '" href="#animal/' + encodeURIComponent(animal.id) + '">' +
-      '<div class="foto">' + brinco + (srcSegura(animal.foto)
-        ? '<img src="' + esc(srcSegura(animal.foto)) + '" alt="" loading="lazy" decoding="async" sizes="(max-width: 720px) 100vw, 280px"' + attrPosicao(animal) + ">"
-        : iconFoto()) +
-      "</div>" +
-      '<div class="cartao-corpo">' +
-      '<div class="linha-status">' + raca + pill + "</div>" +
-      "<h2>" + esc(animal.nome) + "</h2>" +
-      '<p class="cat">' + esc(animal.categoria || "") + "</p>" +
-      (peso ? '<p class="peso">' + peso + "</p>" : "") +
-      extra +
-      "</div></a>"
-    );
-  }
-
-  function painelVazio(titulo, texto) {
-    return (
-      '<section class="vazio">' +
-      '<div class="marca-vazio" aria-hidden="true">' +
-      '<svg width="28" height="28" viewBox="0 0 28 28"><path d="M14 24V10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14 14c-4-1-6-5-6-8 4 0 7 2 8 5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14 16c3-1 7-1 9-4-3 0-6 2-7 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>' +
-      "</div>" +
-      "<h2>" + esc(titulo) + "</h2>" +
-      "<p>" + esc(texto) + "</p>" +
-      "</section>"
-    );
-  }
-
-  function campoDado(rotulo, valor, sempre) {
-    if (!sempre && emBranco(valor)) return "";
-    var miolo = emBranco(valor) ? traco() : esc(valor);
-    return "<div><dt>" + esc(rotulo) + "</dt><dd>" + miolo + "</dd></div>";
-  }
-
-  function nomeRegistro(pessoa) {
-    if (!pessoa) return "";
-    if (typeof pessoa === "string") return pessoa.trim();
-    var nome = String(pessoa.nome || "").trim();
-    if (!nome) return "";
-    return pessoa.registro ? nome + " · " + pessoa.registro : nome;
-  }
-
-  function pessoaMae(valor) {
-    if (!valor) return null;
-    if (typeof valor === "string") {
-      var nome = valor.trim();
-      return nome ? { nome: nome } : null;
-    }
-    if (typeof valor === "object" && String(valor.nome || "").trim()) return valor;
-    return null;
-  }
-
-  function htmlGenealogia(animal, temTouro) {
-    var g = animal.genealogia || {};
-    var catalogo = (caderno && caderno.touros) || {};
-    var touro = g.touro && catalogo[g.touro] ? catalogo[g.touro] : null;
-    var mae = pessoaMae(g.mae);
-    var semAncestrais = touro && touro.ancestraisInformados === false;
-
-    function textoAncestral(pessoa) {
-      var nome = nomeRegistro(pessoa);
-      if (nome) return nome;
-      return semAncestrais ? "não informado" : "";
-    }
-
-    function no(papel, valor, extra, fotoSrc) {
-      var conhecido = !emBranco(valor) && valor !== "não informado";
-      var miolo = conhecido ? esc(valor) : (valor === "não informado"
-        ? '<span class="nao-informado">não informado</span>'
-        : traco());
-      var src = srcSegura(fotoSrc);
-      var retrato = src
-        ? '<img class="retrato" src="' + esc(src) + '" alt="' + esc(conhecido ? "Foto de " + valor : "") + '" loading="lazy">'
-        : "";
-      return (
-        '<div class="no' + (conhecido ? " preenchido" : "") + (retrato ? " com-foto" : "") + (extra ? " " + extra : "") + '">' +
-        '<span class="papel">' + esc(papel) + "</span>" +
-        '<span class="valor">' + miolo + "</span>" + retrato + "</div>"
-      );
-    }
-
-    var avosTouro = (touro && touro.avos) || {};
-    var bisavos = (touro && touro.bisavos) || {};
-    function ladoMaterno(campo) {
-      var texto = typeof g[campo] === "string" ? g[campo] : "";
-      if (!emBranco(texto)) return texto;
-      if (mae && mae.ancestraisInformados === false) return "não informado";
-      return "";
-    }
-
-    var notas = [];
-    if (!touro && !mae) notas.push("Pai, mãe e avós ainda não estão no caderno.");
-    else if (mae && mae.ancestraisInformados === false) notas.push("Os ancestrais da mãe não foram informados.");
-    else if (!mae) notas.push("O lado materno permanece em branco.");
-    if (temTouro) notas.push("O touro da inseminação é pai da cria em gestação e não entra nesta árvore.");
-
-    var foto = "";
-    if (touro) {
-      var src = srcSegura(touro.foto);
-      var alt = touro.nome + (touro.raca ? ", touro " + touro.raca : "");
-      var imagem = src
-        ? '<img src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy" width="600">'
-        : '<div class="foto-vazia"><span>Foto não disponível</span></div>';
-      var credito = "";
-      if (touro.fotoFonte && touro.fotoCredito) {
-        credito = '<figcaption class="credito-foto">Foto: <a href="' + esc(touro.fotoFonte) + '" rel="noopener noreferrer">' + esc(touro.fotoCredito) + "</a></figcaption>";
-      } else if (!src) {
-        credito = '<figcaption class="credito-foto">Foto não disponível</figcaption>';
-      }
-      var fatos = [touro.raca, touro.registro ? "registro " + touro.registro : ""].filter(Boolean).join(" · ");
-      foto = '<div class="ficha-touro">' +
-        '<figure class="foto-touro">' + imagem + credito + "</figure>" +
-        "<div><p class=\"rotulo\">Pai</p><p class=\"nome-touro\">" + esc(touro.nome) + "</p>" +
-        (fatos ? "<p>" + esc(fatos) + "</p>" : "") +
-        (touro.central ? "<p>Central: " + esc(touro.central) + "</p>" : "") +
-        "</div></div>";
-    }
-
-    var mais = "";
-    if (touro) {
-      var itensBis = [
-        ["paternoPai", "Pai do avô paterno"],
-        ["paternoMae", "Mãe do avô paterno"],
-        ["paternaPai", "Pai da avó paterna"],
-        ["paternaMae", "Mãe da avó paterna"],
-        ["maternoPai", "Pai do avô materno"],
-        ["maternoMae", "Mãe do avô materno"],
-        ["maternaPai", "Pai da avó materna"],
-        ["maternaMae", "Mãe da avó materna"],
-      ];
-      mais = '<details class="mais-geracoes"><summary>Mais gerações do touro</summary>' +
-        '<p class="nota">Bisavós do touro. Na vaca, ficam na geração seguinte aos bisavós paternos.</p>' +
-        '<div class="bisavos">' + itensBis.map(function (par) {
-          return no(par[1], textoAncestral(bisavos[par[0]]));
-        }).join("") + "</div></details>";
-    }
-
-    var fontes = "";
-    if (touro && touro.fontes && touro.fontes.length) {
-      fontes = '<p class="fontes">Fontes: ' + touro.fontes.map(function (fonte) {
-        return '<a href="' + esc(fonte.url) + '" rel="noopener noreferrer">' + esc(fonte.rotulo) + "</a>";
-      }).join(" · ") + "</p>";
-    }
-
-    return (
-      '<section class="arvore-bloco" data-testid="genealogia">' +
-      "<h3>Genealogia</h3>" +
-      (notas.length ? '<p class="nota">' + esc(notas.join(" ")) + "</p>" : "") +
-      foto +
-      (touro
-        ? '<p class="rotulo geracao">Bisavós paternos</p><div class="bisavos">' +
-          no("Pai do avô paterno", textoAncestral(avosTouro.paterno)) +
-          no("Mãe do avô paterno", textoAncestral(avosTouro.paterna)) +
-          no("Pai da avó paterna", textoAncestral(avosTouro.materno)) +
-          no("Mãe da avó paterna", textoAncestral(avosTouro.materna)) +
-          "</div>"
-        : "") +
-      (touro ? '<p class="rotulo geracao">Avós</p>' : "") +
-      '<div class="avos">' +
-      no("Avô paterno", textoAncestral(touro && touro.pai)) +
-      no("Avó paterna", textoAncestral(touro && touro.mae), "", touro && touro.mae && touro.mae.foto) +
-      no("Avô materno", ladoMaterno("avoMaterno")) +
-      no("Avó materna", ladoMaterno("avoMaterna")) +
-      "</div>" +
-      '<div class="pais">' +
-      no("Pai", touro ? touro.nome : "") +
-      no("Mãe", mae ? nomeRegistro(mae) : "", "", mae && mae.foto) +
-      "</div>" +
-      no("Este animal", animal.nome, "individuo") +
-      mais +
-      fontes +
-      "</section>"
-    );
-  }
-
-  function fraseTouro(evento, animal, atual) {
-    var anotacao = evento.anotacao
-      ? " Anotação do cadastro: " + evento.anotacao + "."
-      : "";
-    if (atual) {
-      return evento.touro + " é o pai da cria em gestação (" + (evento.rotulo || "IA") +
-        " de " + C.formatarData(evento.data) + ")." + anotacao +
-        " Não é ancestral de " + animal.nome + ".";
-    }
-    var extra = C.emGestacao(animal)
-      ? " Esta inseminação não é a data de IA usada na previsão de parto."
-      : " Não há cria em gestação.";
-    return "Touro desta inseminação: " + evento.touro + "." + anotacao +
-      extra + " Não é ancestral de " + animal.nome + ".";
-  }
-
-  function htmlHistorico(animal) {
-    var historico = animal.historico || [];
-    if (!historico.length) return "";
-    var itens = historico.map(function (evento) {
-      var atual = (evento.tipo === "ia" || evento.tipo === "servico") &&
-        C.emGestacao(animal) && evento.data === animal.dataIA && evento.touro;
-      var detalhe = "";
-      if (evento.tipo === "parto") {
-        detalhe = evento.sexoCria ? "<p>Cria " + esc(evento.sexoCria) + "</p>" : "";
-      } else if (evento.touro) {
-        detalhe = "<p>" + esc(fraseTouro(evento, animal, atual)) + "</p>";
-      }
-      var quando = evento.data ? '<span class="quando">' + esc(C.formatarData(evento.data)) + "</span>" : "";
-      return "<li" + (atual ? ' class="atual"' : "") + ">" + quando +
-        "<strong>" + esc(evento.rotulo || "Registro") + "</strong>" + detalhe + "</li>";
-    }).join("");
-    var temSigla = historico.some(function (evento) { return evento.anotacao; });
-    var sigla = temSigla
-      ? '<p class="nota">As siglas de sêmen aparecem como estão no cadastro.</p>'
-      : "";
-    return '<h3>Histórico reprodutivo</h3><ol class="linha-do-tempo">' + itens + "</ol>" + sigla;
-  }
-
-  function formatarMedia(valor) {
-    return Number(valor).toLocaleString("pt-BR", {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 3,
-    });
-  }
-
-  function textoCalculoLeite(animal, hoje) {
-    var d = C.detalheLeite(animal, hoje);
-    if (!d) return null;
-    var lista = d.pesagens.map(function (item) { return numeroPt(item.kgDia); }).join(" + ");
-    var quando = d.ultima.data ? " em " + C.formatarData(d.ultima.data) : "";
-    var origem = d.ultima.fonte === "planilha" ? " (planilha)" : "";
-    var acumulada = "";
-    if (d.acum && d.dl && d.dl.tipo === "lactacao") {
-      acumulada = "Acumulada = média × D.L = (" + numeroPt(d.soma) + " ÷ " + d.n + ") × " + d.dl.dias + " = " + numeroPt(d.acum.kg) + " kg";
-    }
-    return {
-      detalhe: d,
-      ultima: "Última pesagem: " + numeroPt(d.ultima.kgDia) + " kg" + quando + origem,
-      media: "Média = soma das pesagens ÷ nº de pesagens = (" + lista + ") ÷ " + d.n + " = " + formatarMedia(d.media) + " kg/dia",
-      acumulada: acumulada,
-    };
-  }
-
-  function htmlEstadoPlanilha() {
-    if (!caderno || !caderno.aviso) return "";
-    return '<p class="nota-planilha" data-testid="aviso-dados">' + esc(caderno.aviso) + "</p>";
-  }
-
-  var NOTA_INDICADORES = "Dias pós-parto = hoje − último parto, e continua depois da secagem. A janela ideal vai do 45º ao 81º dia: com 284 dias de gestação, a concepção até o dia 81 fecha 365 dias (1 cria por ano). IEP real só quando há duas datas de parto; senão, IEP previsto = previsão de parto − último parto. Sem prenhez, o previsto fica em branco.";
-
-  function textoMeses(meses) {
-    return "~" + Number(meses).toLocaleString("pt-BR", {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }) + " meses";
-  }
-
-  function textoMetaIep(diferenca) {
-    if (diferenca === 0) return "na meta de 365 dias";
-    var n = Math.abs(diferenca);
-    var unidade = n === 1 ? " dia " : " dias ";
-    return n + unidade + (diferenca < 0 ? "antes de 365" : "acima de 365");
-  }
-
-  function textoJanela(ind) {
-    var datas = C.formatarData(ind.janelaInicio) + " a " + C.formatarData(ind.janelaFim);
-    var j = ind.janela;
-    if (j.estado === "prenhe") {
-      var meta = j.meta === "fora" ? "fora da meta" : "dentro da meta";
-      var extra = "";
-      if (j.diaIa != null) {
-        extra = "IA no dia " + j.diaIa + " pós-parto";
-        if (j.meta === "fora") {
-          extra += ", " + j.diasAlem + (j.diasAlem === 1 ? " dia além" : " dias além");
-        }
-      }
-      return { rotulo: "prenhe · " + meta, datas: datas, extra: extra, classe: j.meta === "fora" ? "fora" : "dentro" };
-    }
-    var rotulos = {
-      aguardando: "aguardando janela",
-      "na-janela": "na janela",
-      passou: "janela passou",
-    };
-    return {
-      rotulo: rotulos[j.estado] || "",
-      datas: datas,
-      extra: "",
-      classe: j.estado === "passou" ? "fora" : "",
-    };
-  }
-
-  function textoIep(iep) {
-    if (!iep || iep.tipo === "sem-prenhez") {
-      return { rotulo: "IEP", valor: "— (sem prenhez)", extra: "" };
-    }
-    var rotulo = iep.tipo === "real" ? "IEP" : "IEP previsto";
-    return {
-      rotulo: rotulo,
-      valor: iep.dias + (iep.dias === 1 ? " dia" : " dias"),
-      extra: textoMeses(iep.meses) + " · " + textoMetaIep(iep.diferenca),
-    };
-  }
-
-  function htmlEmAberto() {
-    return '<strong class="em-aberto">em aberto</strong>';
-  }
-
-  function htmlIndicadoresCard(animal, hoje) {
-    var ind = C.indicadoresRepro(animal, hoje);
-    if (!ind) return "";
-    if (ind.tipo === "sem-parto") {
-      return (
-        '<div class="repro-card" data-testid="indicadores">' +
-        "<p><span>Dias pós-parto</span> " + htmlEmAberto() + "</p>" +
-        "<p><span>Janela ideal</span> " + htmlEmAberto() + "</p>" +
-        "<p><span>IEP</span> " + htmlEmAberto() + "</p>" +
-        "</div>"
-      );
-    }
-    var janela = textoJanela(ind);
-    var iep = textoIep(ind.iep);
-    return (
-      '<div class="repro-card" data-testid="indicadores">' +
-      "<p><span>Dias pós-parto</span> <strong>" + esc(String(ind.diasPosParto)) + "</strong></p>" +
-      "<p><span>" + esc(janela.datas) + '</span> <strong class="' + esc(janela.classe) + '">' + esc(janela.rotulo) + "</strong></p>" +
-      (janela.extra ? '<p class="miudo">' + esc(janela.extra) + "</p>" : "") +
-      "<p><span>" + esc(iep.rotulo) + "</span> <strong>" + esc(iep.valor) + "</strong></p>" +
-      (iep.extra ? '<p class="miudo">' + esc(iep.extra) + "</p>" : "") +
-      "</div>"
-    );
-  }
-
-  function htmlIndicadoresFicha(animal, hoje) {
-    var ind = C.indicadoresRepro(animal, hoje);
-    if (!ind) return "";
-    if (ind.tipo === "sem-parto") {
-      return (
-        '<section class="painel" data-testid="indicadores-ficha"><h3>Indicadores</h3>' +
-        '<dl class="dados">' +
-        "<div><dt>Dias pós-parto</dt><dd>" + htmlEmAberto() + "</dd></div>" +
-        "<div><dt>Janela ideal</dt><dd>" + htmlEmAberto() + "</dd></div>" +
-        "<div><dt>IEP</dt><dd>" + htmlEmAberto() + "</dd></div>" +
-        "</dl>" +
-        '<p class="nota">' + esc(NOTA_INDICADORES) + "</p></section>"
-      );
-    }
-    var janela = textoJanela(ind);
-    var iep = textoIep(ind.iep);
-    var valorJanela = esc(janela.datas) + "<br>" + esc(janela.rotulo) +
-      (janela.extra ? "<br>" + esc(janela.extra) : "");
-    var valorIep = esc(iep.valor) + (iep.extra ? "<br>" + esc(iep.extra) : "");
-    return (
-      '<section class="painel" data-testid="indicadores-ficha"><h3>Indicadores</h3>' +
-      '<dl class="dados">' +
-      campoDado("Dias pós-parto", String(ind.diasPosParto), true) +
-      "<div><dt>Janela ideal</dt><dd>" + valorJanela + "</dd></div>" +
-      "<div><dt>" + esc(iep.rotulo) + "</dt><dd>" + valorIep + "</dd></div>" +
-      "</dl>" +
-      '<p class="nota">' + esc(NOTA_INDICADORES) + "</p></section>"
-    );
-  }
-
-  function htmlResumoRepro(animais, hoje) {
-    var r = C.resumoIndicadores(animais, hoje);
-    if (!r.vacas) return "";
-    var partes = [r.prenheDentro + " dentro da meta"];
-    if (r.prenheFora) partes.push(r.prenheFora + " fora da meta");
-    if (r.naJanela) partes.push(r.naJanela + " na janela");
-    if (r.aguardando) partes.push(r.aguardando + " aguardando janela");
-    if (r.passou) partes.push(r.passou + " com a janela passada");
-    partes.push(r.iepReal ? r.iepReal + " com IEP real" : "nenhum IEP real");
-    return (
-      '<article class="metrica" data-testid="meta-prenhez"><p class="rotulo">Prenhez na meta</p>' +
-      '<p class="numero">' + r.prenheDentro + "<small>/" + r.vacas + "</small></p>" +
-      '<p class="sub">' + esc(partes.join(" · ")) + "</p>" +
-      '<p class="nota">Janela do 45º ao 81º dia pós-parto. Meta: concepção até o dia 81, para um parto em 365 dias.</p></article>'
-    );
-  }
-
-  function htmlLinhaDl(animal, hoje) {
-    var dl = C.diasEmLactacao(animal, hoje);
-    if (!dl) return "";
-    if (dl.tipo === "seca") return '<p class="dl">Seca</p>';
-    if (dl.tipo === "sem-data") return '<p class="dl" data-testid="dl-card">D.L — informar data do parto</p>';
-    var texto = "D.L " + dl.dias + (dl.dias === 1 ? " dia" : " dias");
-    return '<p class="dl" data-testid="dl-card">' + esc(texto) + "</p>";
-  }
-
-  function htmlStatDl(animal) {
-    var dl = C.diasEmLactacao(animal, new Date());
-    if (dl && dl.tipo === "lactacao") {
-      return '<div data-testid="dl-grafico"><span>D.L</span><strong>' + esc(String(dl.dias)) + "</strong> dias</div>";
-    }
-    if (dl && dl.tipo === "seca") return '<div><span>D.L</span><strong>Seca</strong></div>';
-    if (dl && dl.tipo === "sem-data") return '<div><span>D.L</span><strong>—</strong></div>';
-    return "<div><span>Pesagens</span><strong>" + esc(String((animal.leite && animal.leite.pesagens || []).length)) + "</strong></div>";
-  }
-
-  function notaLactacao(animal, leite) {
-    var dl = C.diasEmLactacao(animal, new Date());
-    var parto = leite && leite.dataParto ? " Parto desta lactação: " + C.formatarData(leite.dataParto) + "." : "";
-    if (dl && dl.tipo === "lactacao") {
-      return "D.L " + dl.dias + " dias, de hoje até o parto." + parto +
-        " Os pontos são as pesagens já lançadas, em kg/dia.";
-    }
-    if (dl && dl.tipo === "sem-data") {
-      return "D.L — informar data do parto." + parto;
-    }
-    if (dl && dl.tipo === "seca") return "Vaca seca: sem dias em lactação." + parto;
-    return "Pesagens lançadas, em kg/dia." + parto;
-  }
-
-  function htmlProducaoRebanho(animais, hoje) {
-    var rebanho = C.producaoRebanho(animais, hoje);
-    var numero = rebanho ? esc(numeroPt(rebanho.kg)) + "<small>kg</small>" : traco();
-    var sub = rebanho
-      ? "Estimativa do rebanho em lactação: média de cada vaca × D.L · " + rebanho.n + (rebanho.n === 1 ? " vaca" : " vacas")
-      : "Sem estimativa: nenhuma vaca em lactação com pesagem e data de parto";
-    return '<article class="metrica" data-testid="producao-rebanho"><p class="rotulo">Produção acumulada</p>' +
-      '<p class="numero">' + numero + "</p><p class=\"sub\">" + esc(sub) + "</p></article>";
-  }
-
-  function htmlLactacao(animal) {
-    var dl = C.diasEmLactacao(animal, new Date());
-    if (!dl) return "";
-    var numero = "—";
-    var sub = "informar data do parto";
-    if (dl.tipo === "seca") {
-      numero = "Seca";
-      sub = "Sem lactação em curso";
-    } else if (dl.tipo === "lactacao") {
-      numero = esc(String(dl.dias)) + "<small>" + (dl.dias === 1 ? "dia" : "dias") + "</small>";
-      sub = "desde o parto em " + C.formatarData(dl.dataParto);
-    }
+function htmlLeite() {
+  var linhas = animais().map(function (animal) {
+    var detalhe = C.detalheLeite(animal, new Date());
     var acum = C.producaoAcumulada(animal, new Date());
-    var cardAcum;
-    if (dl.tipo === "seca") {
-      cardAcum = '<article class="metrica"><p class="rotulo">Produção acumulada</p><p class="numero">—</p><p class="sub">Vaca seca, sem estimativa</p></article>';
-    } else if (!acum) {
-      cardAcum = '<article class="metrica" data-testid="producao-acumulada"><p class="rotulo">Produção acumulada</p><p class="numero">—</p><p class="sub">Estimativa indisponível sem pesagem ou sem data de parto</p></article>';
-    } else {
-      var conta = textoCalculoLeite(animal, new Date());
-      cardAcum = '<article class="metrica" data-testid="producao-acumulada"><p class="rotulo">Produção acumulada</p>' +
-        '<p class="numero">' + esc(numeroPt(acum.kg)) + "<small>kg</small></p>" +
-        '<p class="sub">' + esc(conta && conta.acumulada ? conta.acumulada : "Estimativa arredondada") + "</p></article>";
-    }
-    var contaTopo = textoCalculoLeite(animal, new Date());
-    var linhaUltima = contaTopo
-      ? '<p class="dl" data-testid="ultima-pesagem">' + esc(contaTopo.ultima) + "</p>"
+    var marcado = ui.comparar[animal.id] ? " checked" : "";
+    return "<tr><td><input type=\"checkbox\" data-comparar=\"" + esc(animal.id) + "\"" + marcado + "></td><td><a href=\"#animal/" +
+      esc(animal.id) + "/producao\">" + esc(animal.nome) + "</a></td><td>" + esc(ultimaReal(animal)) + "</td><td>" +
+      esc(picoReal(animal)) + "</td><td>" + esc(textoPersistencia(animal)) + "</td><td>" +
+      (detalhe ? esc(numeroPt(detalhe.media)) : "em aberto") + "</td><td>" +
+      (acum ? esc(numeroPt(acum.kg) + " estimada") : "em aberto") + "</td></tr>";
+  }).join("");
+  var escolhidos = animais().filter(function (animal) { return ui.comparar[animal.id]; });
+  var comparacao = escolhidos.length
+    ? escolhidos.map(function (animal) {
+      return "<h3>" + esc(animal.nome) + " · " + esc(textoPersistencia(animal)) + "</h3>" + (linhaCurva(animal) || '<p class="em-aberto">em aberto</p>');
+    }).join("")
+    : '<p class="nota">Marque animais para comparar as curvas com data.</p>';
+  return '<section><h2>Produção leiteira</h2><div class="tabela-wrap"><table><thead><tr><th></th><th>Animal</th><th>Última com data</th><th>Pico com data</th><th>Persistência (última/pico)</th><th>Média</th><th>Acumulada</th></tr></thead><tbody>' +
+    linhas + "</tbody></table></div>" + comparacao + "</section>";
+}
+
+function htmlGenealogia() {
+  var id = ui.animalRel || (animais()[0] && animais()[0].id) || "";
+  var animal = acharAnimal(id);
+  return "<section><h2>Genealogia</h2><label>Animal <select class=\"campo\" data-arvore>" + opcoesAnimais(id) + "</select></label>" +
+    (animal ? htmlArvore(animal) : '<p class="em-aberto">em aberto</p>') + "</section>";
+}
+
+function usoTouro(touro) {
+  var n = 0;
+  eventos().forEach(function (evento) {
+    if (evento.tipo !== "ia" || !evento.touro) return;
+    if (evento.touro === touro.id || evento.touro === touro.nome) n += 1;
+  });
+  animais().forEach(function (animal) {
+    if (animal.genealogia && animal.genealogia.touro === touro.id) n += 0;
+  });
+  return n ? n + " inseminações lançadas" : "nenhuma IA lançada";
+}
+
+function htmlTouros(rota) {
+  var mapa = (caderno && caderno.touros) || {};
+  var linhas = Object.keys(mapa).map(function (id) {
+    var touro = mapa[id];
+    var fotoTouro = touro.foto
+      ? '<img class="foto-animal" alt="" data-foto-caminho="' + esc(touro.foto) + '" src="">'
       : "";
-    var formula = contaTopo
-      ? '<p class="nota" data-testid="formula-leite">' + esc(contaTopo.media) +
-        (contaTopo.acumulada ? " " + esc(contaTopo.acumulada) + "." : "") + "</p>"
-      : "";
-    return linhaUltima + '<section class="metricas" data-testid="lactacao">' +
-      '<article class="metrica" data-testid="dias-lactacao"><p class="rotulo">Dias em lactação (D.L)</p>' +
-      '<p class="numero">' + numero + "</p><p class=\"sub\">" + esc(sub) + "</p></article>" +
-      cardAcum + "</section>" + formula;
+    return "<tr><td>" + fotoTouro + '<a href="#touro/' + esc(id) + '">' + esc(touro.nome) + "</a></td><td>" +
+      esc(touro.raca || "não informado") + "</td><td>" + esc(touro.registro || "não informado") + "</td><td>" +
+      esc(touro.central || "não informado") + "</td><td>" + esc(usoTouro(Object.assign({ id: id }, touro))) + "</td></tr>";
+  }).join("");
+  var atual = rota && rota.id ? mapa[rota.id] : null;
+  var form = "";
+  if (podeLancar()) {
+    form = '<form data-form="touro"><label>Nome <input class="campo" name="nome" required value="' + esc(atual ? atual.nome : "") + '"></label>' +
+      '<input type="hidden" name="id" value="' + esc(rota && rota.id ? rota.id : "") + '">' +
+      '<label>Raça <input class="campo" name="raca" value="' + esc(atual ? atual.raca : "") + '"></label>' +
+      '<label>Identificação <input class="campo" name="registro" value="' + esc(atual ? atual.registro : "") + '"></label>' +
+      '<label>Central <input class="campo" name="central" value="' + esc(atual ? atual.central : "") + '"></label>' +
+      '<button class="botao" type="submit">Salvar touro</button></form>';
   }
+  return "<section><h2>Touros</h2>" + form +
+    '<div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Raça</th><th>Identificação</th><th>Central</th><th>Uso</th></tr></thead><tbody>' +
+    (linhas || '<tr><td colspan="5">em aberto</td></tr>') + "</tbody></table></div></section>";
+}
 
-  function notaSemData(n) {
-    if (!n) return "";
-    var texto = n === 1
-      ? "1 pesagem sem data não entra no gráfico"
-      : n + " pesagens sem data não entram no gráfico";
-    return '<p class="nota-curva">' + esc(texto) + "</p>";
+function htmlCalendario() {
+  if (!ui.cursor) ui.cursor = isoHoje(new Date());
+  var base = new Date(ui.cursor + "T12:00:00");
+  var titulo = base.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  var corpo = "";
+  if (ui.calModo === "dia") corpo = htmlDia(ui.cursor);
+  else if (ui.calModo === "semana") corpo = htmlSemana(base);
+  else corpo = htmlMes(base);
+  return '<section><div class="ferramentas"><button type="button" class="botao secundario" data-acao="cal" data-delta="-1">Anterior</button><strong>' +
+    esc(titulo) + '</strong><button type="button" class="botao secundario" data-acao="cal" data-delta="1">Próximo</button>' +
+    '<button type="button" class="botao secundario" data-acao="cal-modo" data-modo="mes">Mês</button>' +
+    '<button type="button" class="botao secundario" data-acao="cal-modo" data-modo="semana">Semana</button>' +
+    '<button type="button" class="botao secundario" data-acao="cal-modo" data-modo="dia">Dia</button></div>' + corpo + "</section>";
+}
+
+function itensDoDia(iso) {
+  var lista = [];
+  eventos().forEach(function (evento) {
+    if (evento.data !== iso) return;
+    var tipo = evento.tipo;
+    if (evento.subtipo === "servico") tipo = "serviço";
+    if (evento.tipo === "observacao" && evento.rotulo && evento.rotulo.indexOf("Diagnóstico") === 0) tipo = "diagnóstico";
+    if (evento.tipo === "pesagem_leite" || evento.tipo === "pesagem_peso") tipo = "pesagem";
+    lista.push(tipo + " · " + nomeAnimal(evento.animal_id));
+  });
+  animais().forEach(function (animal) {
+    var datas = C.datasReprodutivas(animal, new Date());
+    if (!datas) return;
+    if (C.paraISO(datas.parto) === iso) lista.push("parto previsto · " + animal.nome);
+    if (C.paraISO(datas.secagem) === iso) lista.push("secagem · " + animal.nome);
+    if (C.paraISO(datas.retorno) === iso) lista.push("conferência IA+21 · " + animal.nome);
+  });
+  return lista;
+}
+
+function htmlDia(iso) {
+  var itens = itensDoDia(iso);
+  return "<h2>" + esc(C.formatarData(iso)) + "</h2>" + (itens.length ? "<ul>" + itens.map(function (item) {
+    return "<li>" + esc(item) + "</li>";
+  }).join("") + "</ul>" : '<p class="em-aberto">em aberto</p>');
+}
+
+function htmlSemana(base) {
+  var inicio = new Date(base);
+  inicio.setDate(base.getDate() - base.getDay());
+  var dias = [];
+  for (var i = 0; i < 7; i += 1) {
+    var data = new Date(inicio);
+    data.setDate(inicio.getDate() + i);
+    dias.push(isoHoje(data));
   }
+  return dias.map(htmlDia).join("");
+}
 
-  function htmlCurva(animal, grande) {
-    if (!animal || animal.grupo !== "vacas") return "";
-    var curva = C.pontosCurva(animal);
-    var classe = "curva" + (grande ? " curva-grande" : "");
-    if (!curva || curva.tipo !== "curva") {
-      return '<div class="' + classe + '" data-testid="curva">' +
-        '<p class="em-aberto-curva">em aberto</p>' +
-        notaSemData(curva && curva.semData) +
-        "</div>";
-    }
-    var largura = grande ? 520 : 280;
-    var altura = grande ? 210 : 128;
-    var margem = { esq: grande ? 36 : 28, dir: 10, topo: grande ? 28 : 22, baixo: grande ? 26 : 20 };
-    var internoW = largura - margem.esq - margem.dir;
-    var internoH = altura - margem.topo - margem.baixo;
-    var pontos = curva.pontos;
-    var minX = pontos[0].dl;
-    var maxX = pontos[0].dl;
-    var maxY = pontos[0].kg;
-    for (var i = 1; i < pontos.length; i += 1) {
-      if (pontos[i].dl < minX) minX = pontos[i].dl;
-      if (pontos[i].dl > maxX) maxX = pontos[i].dl;
-      if (pontos[i].kg > maxY) maxY = pontos[i].kg;
-    }
-    if (maxX === minX) maxX = minX + 1;
-    if (maxY <= 0) maxY = 1;
-    function xDe(dl) {
-      return margem.esq + ((dl - minX) / (maxX - minX)) * internoW;
-    }
-    function yDe(kg) {
-      return margem.topo + internoH - (kg / maxY) * internoH;
-    }
-    var coords = pontos.map(function (p) {
-      return { x: xDe(p.dl), y: yDe(p.kg), dl: p.dl, kg: p.kg };
-    });
-    var linha = coords.map(function (p, indice) {
-      return (indice ? "L" : "M") + p.x.toFixed(1) + " " + p.y.toFixed(1);
-    }).join(" ");
-    var pico = coords[curva.pico];
-    var ultima = coords[curva.ultima];
-    var mesmo = curva.pico === curva.ultima;
-    var rotulo = "pico " + numeroPt(pico.kg) + " kg · D.L " + pico.dl;
-    var textoX = Math.max(margem.esq, Math.min(pico.x - 8, largura - margem.dir - rotulo.length * 4.6));
-    var textoY = Math.max(12, pico.y - 8);
-    var marcas = coords.map(function (p, indice) {
-      if (indice === curva.pico) return "";
-      var atual = indice === curva.ultima;
-      return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (atual ? "3.4" : "2.2") +
-        '" fill="' + (atual ? "#fff" : "#e09a62") + '" stroke="' + (atual ? "#1c1c1c" : "#d9844a") + '" stroke-width="1.4"/>';
-    }).join("");
-    var picoMarca = '<circle cx="' + pico.x.toFixed(1) + '" cy="' + pico.y.toFixed(1) + '" r="4.5" fill="#c56d32"/>' +
-      (mesmo ? '<circle cx="' + pico.x.toFixed(1) + '" cy="' + pico.y.toFixed(1) + '" r="7" fill="none" stroke="#1c1c1c" stroke-width="1.2"/>' : "");
-    return '<div class="' + classe + '" data-testid="curva">' +
-      '<svg viewBox="0 0 ' + largura + " " + altura + '" role="img" aria-label="Curva de lactação de ' + esc(animal.nome) + '">' +
-      '<line x1="' + margem.esq + '" y1="' + (margem.topo + internoH) + '" x2="' + (largura - margem.dir) + '" y2="' + (margem.topo + internoH) + '" stroke="#efeae4" stroke-width="1"/>' +
-      '<line x1="' + margem.esq + '" y1="' + margem.topo + '" x2="' + margem.esq + '" y2="' + (margem.topo + internoH) + '" stroke="#efeae4" stroke-width="1"/>' +
-      '<text x="' + (margem.esq - 4) + '" y="' + (margem.topo + 4) + '" text-anchor="end" font-family="Outfit, sans-serif" font-size="9" fill="#8d8882">' + numeroPt(maxY) + "</text>" +
-      '<text x="' + (margem.esq - 4) + '" y="' + (margem.topo + internoH) + '" text-anchor="end" font-family="Outfit, sans-serif" font-size="9" fill="#8d8882">0</text>' +
-      '<text x="' + margem.esq + '" y="' + (altura - 6) + '" font-family="Outfit, sans-serif" font-size="9" fill="#8d8882">D.L ' + minX + "</text>" +
-      '<text x="' + (largura - margem.dir) + '" y="' + (altura - 6) + '" text-anchor="end" font-family="Outfit, sans-serif" font-size="9" fill="#8d8882">D.L ' + maxX + "</text>" +
-      '<text x="4" y="11" font-family="Outfit, sans-serif" font-size="9" fill="#8d8882">kg</text>' +
-      '<path d="' + linha + '" fill="none" stroke="#d9844a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>' +
-      marcas + picoMarca +
-      '<text x="' + textoX.toFixed(1) + '" y="' + textoY.toFixed(1) + '" font-family="Outfit, sans-serif" font-size="10" fill="#c56d32">' + esc(rotulo) + "</text>" +
-      "</svg>" + notaSemData(curva.semData) + "</div>";
+function htmlMes(base) {
+  var ano = base.getFullYear();
+  var mes = base.getMonth();
+  var primeiro = new Date(ano, mes, 1);
+  var grade = [];
+  var cursor = new Date(primeiro);
+  cursor.setDate(1 - primeiro.getDay());
+  for (var i = 0; i < 42; i += 1) {
+    var iso = isoHoje(cursor);
+    var itens = itensDoDia(iso);
+    grade.push('<div class="dia' + (cursor.getMonth() === mes ? "" : " fora") + (iso === isoHoje(new Date()) ? " hoje" : "") + '">' +
+      '<button type="button" data-acao="cal-dia" data-dia="' + iso + '">' + cursor.getDate() + "</button>" +
+      itens.slice(0, 3).map(function (item) { return "<div>" + esc(item) + "</div>"; }).join("") +
+      "</div>");
+    cursor.setDate(cursor.getDate() + 1);
   }
+  return '<div class="calendario">' + grade.join("") + "</div>";
+}
 
-  function htmlGrafico(animal) {
-    var leite = animal.leite;
-    var pesagens = leite && leite.pesagens ? C.ordenarPesagens(leite.pesagens) : [];
-    if (!pesagens.length) {
-      if (animal.grupo !== "vacas") return "";
-      return (
-        '<section class="painel" data-testid="leite-vazio">' +
-        "<h3>Produção de leite</h3>" +
-        htmlCurva(animal, true) +
-        '<p class="nota">Nenhuma pesagem de leite lançada para esta vaca.</p>' +
-        "</section>"
-      );
-    }
-    var resumo = C.resumoLeite(pesagens);
-    var largura = 520;
-    var altura = 260;
-    var margem = { esq: 46, dir: 14, topo: 18, baixo: 36 };
-    var internoW = largura - margem.esq - margem.dir;
-    var internoH = altura - margem.topo - margem.baixo;
-    var maxValor = resumo.pico;
-    var topo = Math.max(4, Math.ceil((maxValor + 1) / 2) * 2);
-    var passo = topo <= 10 ? 2 : topo <= 20 ? 5 : topo % 6 === 0 ? 6 : 5;
-    while (topo % passo !== 0) topo += 1;
-
-    function xDe(indice) {
-      if (pesagens.length === 1) return margem.esq + internoW / 2;
-      return margem.esq + (indice / (pesagens.length - 1)) * internoW;
-    }
-    function yDe(valor) {
-      return margem.topo + internoH - (valor / topo) * internoH;
-    }
-
-    var pontos = pesagens.map(function (p, i) {
-      return { x: xDe(i), y: yDe(p.kgDia), mes: p.mes, kg: p.kgDia };
-    });
-    var linha = pontos.map(function (p, i) {
-      return (i ? "L" : "M") + p.x.toFixed(1) + "," + p.y.toFixed(1);
-    }).join("");
-    var yMedia = yDe(resumo.media);
-
-    var grades = "";
-    for (var marca = 0; marca <= topo; marca += passo) {
-      var y = yDe(marca);
-      grades += '<line x1="' + margem.esq + '" y1="' + y + '" x2="' + (largura - margem.dir) + '" y2="' + y + '" stroke="#efeae4" stroke-width="1"/>';
-      grades += '<text x="' + (margem.esq - 8) + '" y="' + (y + 5) + '" text-anchor="end" font-size="15" fill="#8d8882">' + marca + "</text>";
-    }
-    var eixoX = pontos.map(function (p) {
-      return '<text x="' + p.x + '" y="' + (altura - 10) + '" text-anchor="middle" font-size="15" fill="#8d8882">' + p.mes + "</text>";
-    }).join("");
-    var marcasPico = pontos.map(function (p) {
-      var pico = p.kg === resumo.pico;
-      var raio = pico ? 4.5 : 3.2;
-      return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + raio + '" fill="' + (pico ? "#c56d32" : "#d9844a") + '"/>';
-    }).join("");
-    var barras = pontos.map(function (p) {
-      var base = margem.topo + internoH;
-      var alturaBarra = Math.max(0, base - p.y);
-      var larguraBarra = Math.min(4.5, internoW / Math.max(pesagens.length * 3.4, 1));
-      return '<rect x="' + (p.x - larguraBarra / 2).toFixed(1) + '" y="' + p.y.toFixed(1) + '" width="' +
-        larguraBarra.toFixed(1) + '" height="' + alturaBarra.toFixed(1) + '" rx="3" fill="#f0c7a6"></rect>';
-    }).join("");
-
-    var linhasTabela = pesagens.map(function (p) {
-      var pico = p.kgDia === resumo.pico;
-      return '<tr' + (pico ? ' class="pico"' : "") + "><td>Pesagem " + esc(p.mes) + "</td><td>" +
-        esc(numeroPt(p.kgDia)) + (pico ? " · pico" : "") + "</td></tr>";
-    }).join("");
-
-    return (
-      '<section class="painel" data-testid="grafico-leite">' +
-      "<h3>Produção de leite</h3>" +
-      htmlCurva(animal, true) +
-      '<p class="nota">' + esc(notaLactacao(animal, leite)) + "</p>" +
-      '<div class="stats">' +
-      "<div><span>Pico</span><strong>" + esc(numeroPt(resumo.pico)) + "</strong> kg/dia</div>" +
-      "<div><span>Média</span><strong>" + esc(numeroPt(resumo.media)) + "</strong> kg/dia</div>" +
-      htmlStatDl(animal) +
-      "</div>" +
-      '<div class="grafico-caixa"><svg viewBox="0 0 ' + largura + " " + altura + '" role="img" aria-label="Gráfico de produção de leite de ' + esc(animal.nome) + '">' +
-      grades +
-      barras +
-      '<path d="' + linha + '" fill="none" stroke="#d9844a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path>' +
-      '<line x1="' + margem.esq + '" y1="' + yMedia + '" x2="' + (largura - margem.dir) + '" y2="' + yMedia + '" stroke="#c4b8aa" stroke-width="1" stroke-dasharray="4 4"/>' +
-      marcasPico + eixoX +
-      "</svg></div>" +
-      '<p class="legenda"><span><i class="amostra"></i>Produção</span><span><i class="amostra media"></i>Média das pesagens</span></p>' +
-      '<table class="tabela-leite"><caption>Pesagens de ' + esc(animal.nome) + ". O tempo de lactação está em D.L, não em meses.</caption><thead><tr><th scope=\"col\">Pesagem</th><th scope=\"col\">kg/dia</th></tr></thead><tbody>" +
-      linhasTabela + "</tbody></table></section>"
-    );
+function linhasRelatorio() {
+  var tipo = ui.relatorio;
+  var lista = animais().filter(function (animal) {
+    if (ui.animalRel && animal.id !== ui.animalRel && tipo === "historico") return false;
+    if (ui.grupo && animal.grupo !== ui.grupo && tipo === "rebanho") return false;
+    return true;
+  });
+  if (tipo === "rebanho") {
+    return { titulo: "Rebanho", colunas: ["Nome", "Grupo", "Categoria", "Raça"], linhas: lista.map(function (animal) {
+      return [animal.nome, animal.grupo, animal.categoria || "em aberto", animal.raca || "em aberto"];
+    }) };
   }
-
-  function htmlReproducao(animal) {
-    var hoje = new Date();
-    var status = C.statusReprodutivo(animal, hoje);
-    var datas = C.datasReprodutivas(animal, hoje);
-    var touro = C.touroDaGestacao(animal);
-    var blocos = [];
-
-    if (datas) {
-      var dias = C.textoDias(datas.dias);
-      blocos.push(
-        '<p class="contador" data-testid="dias-parto"><strong>' + esc(dias.numero) + "</strong><span>" +
-        esc(dias.legenda) + "</span></p>"
-      );
-    }
-
-    var miolo = "";
-    if (datas) {
-      if (touro) {
-        miolo +=
-          '<div class="aviso-gestacao" data-testid="pai-da-cria">' +
-          "<strong>Pai da cria em gestação: " + esc(touro.nome) + "</strong>" +
-          "<p>" + esc(fraseTouro({
-            touro: touro.nome,
-            anotacao: touro.anotacao,
-            data: touro.data,
-            rotulo: touro.rotulo,
-          }, animal, true)) + "</p></div>";
-      }
-      miolo += '<dl class="dados">' +
-        campoDado("Status", status, true) +
-        campoDado("Data de IA", C.formatarData(animal.dataIA), true) +
-        campoDado("21 dias pós IA", C.formatarData(C.paraISO(datas.retorno)), true) +
-        campoDado("Previsão de parto", C.formatarData(C.paraISO(datas.parto)), true) +
-        campoDado("Data da secagem", C.formatarData(C.paraISO(datas.secagem)), true) +
-        campoDado("Dias até o parto", String(datas.dias), true) +
-        "</dl>" +
-        '<p class="nota">Cálculo do caderno, feito neste aparelho: retorno em 21 dias, parto em IA + 284 dias, secagem 64 dias antes do parto. Os dias até o parto usam a data de hoje.</p>';
-    } else if (status === "Parto realizado") {
-      miolo +=
-        '<p class="nota">Parto registrado depois da última IA. A próxima previsão aparece quando uma nova IA for lançada.</p>' +
-        '<dl class="dados">' + campoDado("Status", status, true) +
-        campoDado("Última IA", C.formatarData(animal.dataIA), true) + "</dl>";
-    } else if (status === "Vazia") {
-      miolo +=
-        '<div class="aviso-vazia" data-testid="sem-previsao">' +
-        "<strong>Sem previsão de parto</strong>" +
-        "<p>O cadastro indica que o feto foi absorvido e o status é vazia. A data de IA permanece só no histórico.</p></div>" +
-        '<dl class="dados">' +
-        campoDado("Status", status, true) +
-        campoDado("Última IA no cadastro", animal.dataIA ? C.formatarData(animal.dataIA) : "", true) +
-        "</dl>";
-    } else {
-      miolo +=
-        '<p class="nota">Reprodução ainda não lançada. A data de IA fica em branco até entrar no caderno. Com uma gestação em andamento, o parto, a secagem e os dias até o parto são calculados sozinhos.</p>' +
-        '<dl class="dados">' + campoDado("Data de IA", "", true) + campoDado("Previsão de parto", "", true) + "</dl>";
-    }
-
-    var historico = htmlHistorico(animal);
-    return (
-      '<section class="painel" data-testid="reproducao">' +
-      "<h3>Reprodução</h3>" + miolo +
-      (historico ? historico : "") +
-      "</section>" + blocos.join("")
-    );
+  if (tipo === "reproducao") {
+    return { titulo: "Reprodução", colunas: ["Nome", "Situação", "Parto", "Secagem", "IA+21"], linhas: lista.map(function (animal) {
+      var datas = C.datasReprodutivas(animal, new Date());
+      return [animal.nome, statusDe(animal), datas ? C.paraISO(datas.parto) : "em aberto", datas ? C.paraISO(datas.secagem) : "em aberto", datas ? C.paraISO(datas.retorno) : "em aberto"];
+    }) };
   }
-
-  function ultimoParto(animal) {
-    var historico = animal.historico || [];
-    for (var i = 0; i < historico.length; i += 1) {
-      if (historico[i].tipo === "parto") return historico[i];
-    }
-    return null;
+  if (tipo === "producao") {
+    return { titulo: "Produção", colunas: ["Nome", "Última", "Pico", "Persistência (última/pico)", "Acumulada"], linhas: lista.map(function (animal) {
+      var acum = C.producaoAcumulada(animal, new Date());
+      return [animal.nome, ultimaReal(animal), picoReal(animal), textoPersistencia(animal), acum ? numeroPt(acum.kg) + " estimada" : "em aberto"];
+    }) };
   }
-
-  function aberto(valor) {
-    return emBranco(valor) ? "em aberto" : String(valor);
+  if (tipo === "genealogia") {
+    return { titulo: "Genealogia", colunas: ["Nome", "Pai", "Mãe"], linhas: lista.map(function (animal) {
+      var g = animal.genealogia || {};
+      var touro = g.touro && caderno.touros[g.touro];
+      return [animal.nome, touro ? touro.nome : "não informado", pessoa(g.mae)];
+    }) };
   }
-
-  function linhasGenealogiaPdf(animal) {
-    var g = animal.genealogia || {};
-    var catalogo = (caderno && caderno.touros) || {};
-    var touro = g.touro && catalogo[g.touro] ? catalogo[g.touro] : null;
-    var mae = pessoaMae(g.mae);
-    function conhecido(pessoa) {
-      var nome = nomeRegistro(pessoa);
-      return nome || "não informado";
-    }
-    var pai = "não informado";
-    if (touro && String(touro.nome || "").trim()) {
-      var partes = [touro.nome];
-      if (!emBranco(touro.raca)) partes.push(touro.raca);
-      if (!emBranco(touro.registro)) partes.push("registro " + touro.registro);
-      pai = partes.join(" · ");
-    }
-    return [
-      ["Pai", pai],
-      ["Mãe", mae ? nomeRegistro(mae) : "não informado"],
-      ["Avô paterno", conhecido(touro && touro.pai)],
-      ["Avó paterna", conhecido(touro && touro.mae)],
-      ["Avô materno", conhecido(g.avoMaterno)],
-      ["Avó materna", conhecido(g.avoMaterna)],
-    ];
-  }
-
-  function linhasLeitePdf(animal, hoje) {
-    var conta = textoCalculoLeite(animal, hoje);
-    var dl = C.diasEmLactacao(animal, hoje);
-    var textoDl = "em aberto";
-    if (dl && dl.tipo === "lactacao") textoDl = dl.dias + (dl.dias === 1 ? " dia" : " dias");
-    else if (dl && dl.tipo === "seca") textoDl = "Seca";
-    if (!conta) {
-      return [
-        ["Última pesagem", "em aberto"],
-        ["Pico", "em aberto"],
-        ["Média", "em aberto"],
-        ["Produção acumulada", "em aberto"],
-        ["Dias em lactação", textoDl],
-      ];
-    }
-    return [
-      ["Última pesagem", conta.ultima.replace(/^Última pesagem: /, "")],
-      ["Pico", numeroPt(conta.detalhe.pico) + " kg/dia"],
-      ["Média", conta.media],
-      ["Produção acumulada", conta.acumulada || "em aberto"],
-      ["Dias em lactação", textoDl],
-    ];
-  }
-
-  function linhasReproPdf(animal, hoje) {
-    var ind = C.indicadoresRepro(animal, hoje);
-    if (!ind || ind.tipo !== "vaca") {
-      return [
-        ["Último parto", "em aberto"],
-        ["Dias pós-parto", "em aberto"],
-        ["Janela ideal", "em aberto"],
-        ["IA / touro da gestação", "em aberto"],
-        ["Previsão de parto", "em aberto"],
-        ["Secagem", "em aberto"],
-        ["IEP", "em aberto"],
-      ];
-    }
-    var datas = C.datasReprodutivas(animal, hoje);
-    var touro = C.touroDaGestacao(animal);
-    var janela = textoJanela(ind);
-    var iep = textoIep(ind.iep);
-    var textoJanelaLinha = janela.datas + " · " + janela.rotulo + (janela.extra ? " · " + janela.extra : "");
-    var textoIepLinha = (iep.rotulo === "IEP" ? "" : iep.rotulo + " ") + iep.valor;
-    if (iep.extra) textoIepLinha += " (" + iep.extra + ")";
-    var touroTexto = "em aberto";
-    if (touro) {
-      touroTexto = touro.nome + (touro.anotacao ? " (" + touro.anotacao + ")" : "") + " · " + C.formatarData(touro.data);
-    }
-    return [
-      ["Último parto", C.formatarData(ind.ultimoParto) || "em aberto"],
-      ["Dias pós-parto", String(ind.diasPosParto)],
-      ["Janela ideal", textoJanelaLinha],
-      ["IA / touro da gestação", touroTexto],
-      ["Previsão de parto", datas ? C.formatarData(C.paraISO(datas.parto)) : "em aberto"],
-      ["Secagem", datas ? C.formatarData(C.paraISO(datas.secagem)) : "em aberto"],
-      ["IEP", textoIepLinha],
-    ];
-  }
-
-  function secoesPdf(animal, hoje) {
-    return [
-      ["Identificação", [
-        ["Nome", aberto(animal.nome)],
-        ["Brinco", animal.numero == null || animal.numero === "" ? "em aberto" : String(animal.numero)],
-        ["Categoria", aberto(animal.categoria)],
-        ["Raça", aberto(animal.raca)],
-      ]],
-      ["Peso", [
-        ["Peso", emBranco(animal.pesoKg) ? "em aberto" : numeroPt(animal.pesoKg) + " kg"],
-        ["Data da pesagem", animal.dataPesagem ? C.formatarData(animal.dataPesagem) : "em aberto"],
-      ]],
-      ["Produção de leite", linhasLeitePdf(animal, hoje)],
-      ["Reprodução", linhasReproPdf(animal, hoje)],
-      ["Genealogia", linhasGenealogiaPdf(animal)],
-    ];
-  }
-
-  function carregarScript(src) {
-    return new Promise(function (resolve, reject) {
-      if (window.jspdf && window.jspdf.jsPDF) return resolve(window.jspdf);
-      var s = document.createElement("script");
-      s.src = src;
-      s.async = true;
-      s.onload = function () {
-        if (window.jspdf && window.jspdf.jsPDF) resolve(window.jspdf);
-        else reject(new Error("pdf"));
-      };
-      s.onerror = function () { reject(new Error("pdf")); };
-      document.head.appendChild(s);
-    });
-  }
-
-  function paraBase64(buffer) {
-    var bytes = new Uint8Array(buffer);
-    var partes = [];
-    var passo = 0x8000;
-    for (var i = 0; i < bytes.length; i += passo) {
-      partes.push(String.fromCharCode.apply(null, bytes.subarray(i, i + passo)));
-    }
-    return btoa(partes.join(""));
-  }
-
-  function baixarBytes(bytes, nome) {
-    var blob = new Blob([bytes], { type: "application/pdf" });
-    var url = URL.createObjectURL(blob);
-    var ios = /iP(ad|hone|od)/.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    if (!ios && typeof document.createElement("a").download === "string") {
-      var ancora = document.createElement("a");
-      ancora.href = url;
-      ancora.download = nome;
-      ancora.rel = "noopener";
-      document.body.appendChild(ancora);
-      ancora.click();
-      ancora.remove();
-    } else {
-      var janela = window.open(url, "_blank", "noopener");
-      if (!janela) window.location.href = url;
-    }
-    window.setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
-  }
-
-  function recortarFoto(url, posicao) {
-    return fetch(url).then(function (resposta) {
-      if (!resposta.ok) throw new Error("foto");
-      return resposta.blob();
-    }).then(function (blob) {
-      return createImageBitmap(blob);
-    }).then(function (bitmap) {
-      var largura = 440;
-      var altura = 580;
-      var tela = document.createElement("canvas");
-      tela.width = largura;
-      tela.height = altura;
-      var ctx = tela.getContext("2d");
-      var escala = Math.max(largura / bitmap.width, altura / bitmap.height);
-      var dw = bitmap.width * escala;
-      var dh = bitmap.height * escala;
-      var fracao = 0.3;
-      var casa = /([0-9.]+)\s*%/.exec(posicao || "");
-      if (casa) fracao = Math.min(1, Math.max(0, Number(casa[1]) / 100));
-      var ox = (largura - dw) / 2;
-      var oy = altura * fracao - dh * fracao;
-      ctx.drawImage(bitmap, ox, oy, dw, dh);
-      return new Promise(function (resolve) {
-        tela.toBlob(function (saida) {
-          if (!saida) return resolve(null);
-          saida.arrayBuffer().then(resolve);
-        }, "image/jpeg", 0.86);
+  if (tipo === "pesagens") {
+    var linhas = [];
+    lista.forEach(function (animal) {
+      ((animal.leite && animal.leite.pesagens) || []).forEach(function (item) {
+        if (item.data && !noPeriodo(item.data)) return;
+        linhas.push([animal.nome, item.data || "sem data", numeroPt(item.kgDia), item.data ? "pesagem" : "sem data"]);
       });
-    }).catch(function () { return null; });
+    });
+    return { titulo: "Pesagens", colunas: ["Animal", "Data", "Kg", "Origem"], linhas: linhas };
   }
+  var historico = [];
+  lista.forEach(function (animal) {
+    (animal.historico || []).forEach(function (item) {
+      historico.push([animal.nome, item.tipo, item.data || "em aberto", item.touro || ""]);
+    });
+  });
+  return { titulo: "Histórico", colunas: ["Animal", "Tipo", "Data", "Touro"], linhas: historico };
+}
 
-  function montarPdf(jspdf, fontes, foto, animal, hoje) {
-    var JsPDF = jspdf.jsPDF;
-    var doc = new JsPDF({ unit: "pt", format: "a4", compress: true });
-    doc.addFileToVFS("Outfit-Regular.ttf", paraBase64(fontes.regular));
+function htmlRelatorios() {
+  var tipos = ["rebanho", "reproducao", "producao", "genealogia", "pesagens", "historico"];
+  var nomes = { rebanho: "Rebanho", reproducao: "Reprodução", producao: "Produção", genealogia: "Genealogia", pesagens: "Pesagens", historico: "Histórico individual" };
+  return '<section><h2>Relatórios</h2><div class="ferramentas">' +
+    '<select class="campo" data-relatorio>' + tipos.map(function (tipo) {
+      return '<option value="' + tipo + '"' + (ui.relatorio === tipo ? " selected" : "") + ">" + nomes[tipo] + "</option>";
+    }).join("") + "</select>" +
+    '<select class="campo" data-animal-rel><option value="">Todos</option>' + opcoesAnimais(ui.animalRel) + "</select>" +
+    '<button type="button" class="botao" data-acao="csv">Exportar CSV</button>' +
+    '<button type="button" class="botao secundario" data-acao="pdf-relatorio">Exportar PDF</button></div>' +
+    '<p class="nota">O PDF de um animal continua em Baixar PDF, na ficha.</p></section>';
+}
+
+function htmlAdmin() {
+  var fazenda = (caderno && caderno.fazenda) || {};
+  var dono = donos().join(", ") || "em aberto";
+  var form = podeMarca()
+    ? '<form data-form="fazenda"><label>Nome <input class="campo" name="nome" value="' + esc(fazenda.nome || "") + '"></label>' +
+      '<label>Local <input class="campo" name="local" value="' + esc(fazenda.local || "") + '"></label>' +
+      '<label>Proprietário <input class="campo" name="responsavel" value="' + esc(dono === "em aberto" ? "" : dono) + '"></label>' +
+      '<label>Contato <input class="campo" name="contato" value="' + esc(fazenda.contato || "") + '"></label>' +
+      '<button class="botao" type="submit">Salvar propriedade</button></form>'
+    : "<dl><dt><p>Proprietário</p></dt><dd>" + esc(dono) + "</dd><dt>Local</dt><dd>" + esc(fazenda.local || "em aberto") + "</dd></dl>";
+  var papeis = podeDonoPapel();
+  var membrosHtml = membros.map(function (membro) {
+    var tirar = podeMarca() && (papel === "owner" || membro.role === "editor" || membro.role === "viewer")
+      ? '<button type="button" class="botao secundario" data-acao="remover-membro" data-id="' + esc(membro.id) + '">Remover</button>'
+      : "";
+    return "<tr><td>" + esc(membro.user_id) + "</td><td>" + esc(nomePapel(membro.role)) + "</td><td>" + tirar + "</td></tr>";
+  }).join("");
+  var incluir = podeMarca()
+    ? '<form data-form="membro"><label>user_id <input class="campo" name="user_id" required></label><label>Papel <select class="campo" name="role">' +
+      papeis.map(function (item) { return '<option value="' + item + '">' + nomePapel(item) + "</option>"; }).join("") +
+      '</select></label><button class="botao" type="submit">Incluir membro</button></form>'
+    : "";
+  var audit = auditoria.map(function (linha) {
+    var acao = linha.acao === "insert" ? "inclusão" : linha.acao === "delete" ? "exclusão" : "alteração";
+    return "<tr><td>" + esc(linha.quando ? new Date(linha.quando).toLocaleString("pt-BR") : "") + "</td><td>" +
+      esc(acao) + "</td><td>" + esc(linha.tabela) + "</td><td>" + esc(linha.registro_id) + "</td><td>conta do editor</td></tr>";
+  }).join("");
+  return '<section><h2>Administração</h2>' + form +
+    '<p class="nota">A pessoa já precisa ter entrado uma vez. O formulário pede o user_id, não um nome.</p>' +
+    incluir + '<div class="tabela-wrap"><table><thead><tr><th>user_id</th><th>Papel</th><th></th></tr></thead><tbody>' +
+    (membrosHtml || '<tr><td colspan="3">em aberto</td></tr>') + "</tbody></table></div>" +
+    "<h3>Histórico</h3><p class=\"nota\">O histórico não mostra quem lançou.</p>" +
+    '<div class="tabela-wrap"><table><thead><tr><th>Quando</th><th>Ação</th><th>Tabela</th><th>Registro</th><th>Conta</th></tr></thead><tbody>' +
+    (audit || '<tr><td colspan="5">em aberto</td></tr>') + "</tbody></table></div></section>";
+}
+
+function podeDonoPapel() {
+  if (papel === "owner") return ["viewer", "editor", "admin", "owner"];
+  return ["viewer", "editor"];
+}
+
+function htmlConfig() {
+  var fuso = organizacao && organizacao.settings && organizacao.settings.fuso ? organizacao.settings.fuso : "America/Sao_Paulo";
+  var form = podeMarca()
+    ? '<form data-form="preferencia"><label>Fuso <input class="campo" name="fuso" value="' + esc(fuso) + '"></label><button class="botao" type="submit">Salvar preferência</button></form>'
+    : "<p>Fuso: " + esc(fuso) + "</p>";
+  return "<section><h2>Configurações</h2>" + form +
+    '<p class="nota">A tela de entrada usa o nome, a frase, o proprietário e a foto publicados com o site. Aqui fica a preferência da propriedade.</p></section>';
+}
+
+function opcoesAnimais(atual) {
+  return animais().map(function (animal) {
+    return '<option value="' + esc(animal.id) + '"' + (animal.id === atual ? " selected" : "") + ">" + esc(animal.nome) + "</option>";
+  }).join("");
+}
+
+function pagina(rota) {
+  if (rota.nome === "painel") return htmlPainel();
+  if (rota.nome === "rebanho") return htmlRebanho(rota);
+  if (rota.nome === "animal") return htmlAnimal(rota);
+  if (rota.nome === "reproducao") return htmlReproducao();
+  if (rota.nome === "leite") return htmlLeite();
+  if (rota.nome === "genealogia") return htmlGenealogia();
+  if (rota.nome === "touros") return htmlTouros(rota);
+  if (rota.nome === "calendario") return htmlCalendario();
+  if (rota.nome === "relatorios") return htmlRelatorios();
+  if (rota.nome === "admin") return htmlAdmin();
+  if (rota.nome === "configuracoes") return htmlConfig();
+  return htmlPainel();
+}
+
+function render() {
+  var raiz = document.getElementById("app");
+  if (!sessao) {
+    raiz.innerHTML = htmlLogin();
+    return;
+  }
+  if (erro) {
+    raiz.innerHTML = '<main class="miolo"><p class="aviso-pagina">' + esc(erro) + '</p><button type="button" class="botao" data-sair>Sair</button></main>';
+    return;
+  }
+  if (!caderno) {
+    raiz.innerHTML = '<main class="miolo"><p>Carregando o caderno…</p></main>';
+    return;
+  }
+  var rota = lerRota();
+  raiz.innerHTML = '<div class="casca' + (menuAberto ? " menu-aberto" : "") + '">' + htmlMenu(rota) + htmlTopo(rota) +
+    '<main class="miolo">' + (aviso ? '<p class="aviso-pagina" role="status">' + esc(aviso) + "</p>" : "") + pagina(rota) + "</main></div>";
+  resolverFotos();
+  preencherAuditoria();
+}
+
+function resolverFotos() {
+  document.querySelectorAll("[data-foto-caminho]").forEach(function (img) {
+    Api.urlFoto(supabase, img.getAttribute("data-foto-caminho"), orgId).then(function (url) {
+      if (url) img.src = url;
+    }).catch(function () {});
+  });
+}
+
+function preencherAuditoria() {
+  var caixa = document.querySelector("[data-auditoria]");
+  if (!caixa || !podeLancar()) {
+    if (caixa) caixa.textContent = "";
+    return;
+  }
+  Api.lerAuditoria(supabase, caixa.getAttribute("data-auditoria")).then(function (linhas) {
+    caixa.innerHTML = (linhas || []).map(function (linha) {
+      var acao = linha.acao === "insert" ? "inclusão" : linha.acao === "delete" ? "exclusão" : "alteração";
+      return "<li>" + esc(linha.quando ? new Date(linha.quando).toLocaleString("pt-BR") : "") + " · " + esc(acao) + " · conta do editor</li>";
+    }).join("") || "Nenhuma mudança registrada.";
+  }).catch(function () {
+    caixa.textContent = "Histórico indisponível.";
+  });
+}
+
+function proximaOrdem(animalId) {
+  var maximo = 0;
+  eventos().forEach(function (evento) {
+    if (evento.animal_id === animalId && evento.ordem > maximo) maximo = evento.ordem;
+  });
+  return maximo + 1;
+}
+
+function linhaEvento(entrada) {
+  var tipo = entrada.tipoBanco;
+  var linha = {
+    animal_id: entrada.animalId,
+    tipo: tipo,
+    data: entrada.data || null,
+    mes: entrada.mes || null,
+    kg: entrada.kg == null ? null : entrada.kg,
+    touro: entrada.touro || null,
+    sexoCria: entrada.sexoCria || null,
+    anotacao: entrada.anotacao || null,
+    rotulo: entrada.rotulo || null,
+    subtipo: entrada.subtipo || null,
+    fonte: null,
+    ordem: entrada.ordem || proximaOrdem(entrada.animalId),
+  };
+  linha.id = entrada.id || Adaptador.idEvento(linha);
+  return linha;
+}
+
+function aplicarLocal(linha) {
+  var animal = acharAnimal(linha.animal_id);
+  if (!animal) return;
+  var idx = -1;
+  eventos().forEach(function (evento, indice) { if (evento.id === linha.id) idx = indice; });
+  if (idx >= 0) caderno._eventos[idx] = linha;
+  else caderno._eventos.push(linha);
+  if (linha.tipo === "pesagem_leite") {
+    if (!animal.leite) animal.leite = { dataParto: null, pesagens: [] };
+    var achou = false;
+    animal.leite.pesagens.forEach(function (pesagem) {
+      if (pesagem.data === linha.data) {
+        pesagem.kgDia = Number(linha.kg);
+        achou = true;
+      }
+    });
+    if (!achou) animal.leite.pesagens.push({ mes: linha.mes, kgDia: Number(linha.kg), data: linha.data });
+  } else if (linha.tipo === "pesagem_peso") {
+    if (!animal.dataPesagem || (linha.data && linha.data >= animal.dataPesagem)) {
+      animal.pesoKg = Number(linha.kg);
+      animal.dataPesagem = linha.data;
+    }
+  } else if (linha.tipo === "parto" || linha.tipo === "ia" || linha.tipo === "cio" || linha.tipo === "observacao") {
+    if (!animal.historico) animal.historico = [];
+    animal.historico.push({
+      tipo: linha.subtipo === "servico" ? "servico" : linha.tipo === "observacao" ? "nota" : linha.tipo,
+      data: linha.data,
+      touro: linha.touro || "",
+      rotulo: linha.rotulo || "",
+      anotacao: linha.anotacao || "",
+    });
+    var mudanca = C.atualizacaoPorIA(animal, linha);
+    if (mudanca) Object.assign(animal, mudanca);
+  }
+}
+
+function gravarLinha(linha) {
+  return Api.gravarEvento(supabase, linha, "").then(function () {
+    if (linha.tipo === "ia") {
+      var animal = acharAnimal(linha.animal_id);
+      var mudanca = C.atualizacaoPorIA(animal, linha);
+      if (mudanca) return Api.salvarAnimal(supabase, Object.assign({ id: animal.id }, mudanca), false);
+    }
+  });
+}
+
+function mesDoLeite(animalId) {
+  var maximo = 0;
+  eventos().forEach(function (evento) {
+    if (evento.animal_id === animalId && evento.tipo === "pesagem_leite" && evento.mes > maximo) maximo = evento.mes;
+  });
+  return maximo + 1;
+}
+
+async function recarregar() {
+  caderno = await Api.carregarCaderno(supabase, Adaptador);
+  orgId = caderno.organization_id;
+  papel = await Api.papelNa(supabase, orgId);
+  if (orgId) organizacao = await Api.carregarOrganizacao(supabase, orgId);
+  if (orgId && (lerRota().nome === "admin" || true)) {
+    membros = await Api.listarMembros(supabase, orgId).catch(function () { return []; });
+    auditoria = await Api.lerAuditoriaRecente(supabase).catch(function () { return []; });
+  }
+}
+
+function baixarTexto(nome, texto, tipo) {
+  var blob = new Blob([texto], { type: tipo });
+  var url = URL.createObjectURL(blob);
+  var ancora = document.createElement("a");
+  ancora.href = url;
+  ancora.download = nome;
+  document.body.appendChild(ancora);
+  ancora.click();
+  ancora.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+
+function csvSeguro(valor) {
+  var texto = String(valor == null ? "" : valor);
+  if (/[",\n]/.test(texto)) return '"' + texto.replace(/"/g, '""') + '"';
+  return texto;
+}
+
+function exportarCsv() {
+  var rel = linhasRelatorio();
+  var linhas = [rel.colunas.map(csvSeguro).join(",")].concat(rel.linhas.map(function (linha) {
+    return linha.map(csvSeguro).join(",");
+  }));
+  baixarTexto(rel.titulo.toLowerCase() + ".csv", linhas.join("\n"), "text/csv;charset=utf-8");
+}
+
+function carregarScript(src) {
+  return new Promise(function (resolve, reject) {
+    if (window.jspdf && window.jspdf.jsPDF) return resolve(window.jspdf);
+    var s = document.createElement("script");
+    s.src = src;
+    s.onload = function () { resolve(window.jspdf); };
+    s.onerror = function () { reject(new Error("pdf")); };
+    document.head.appendChild(s);
+  });
+}
+
+function paraBase64(buffer) {
+  var bytes = new Uint8Array(buffer);
+  var partes = [];
+  for (var i = 0; i < bytes.length; i += 0x8000) {
+    partes.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)));
+  }
+  return btoa(partes.join(""));
+}
+
+function gerarPdfAnimal(animal) {
+  Promise.all([
+    carregarScript("js/vendor/jspdf.umd.min.js"),
+    fetch("fonts/outfit-400.ttf").then(function (r) { if (!r.ok) throw new Error("fonte"); return r.arrayBuffer(); }),
+    fetch("fonts/outfit-500.ttf").then(function (r) { if (!r.ok) throw new Error("fonte"); return r.arrayBuffer(); }),
+  ]).then(function (partes) {
+    var JsPDF = partes[0].jsPDF;
+    var doc = new JsPDF({ unit: "pt", format: "a4" });
+    doc.addFileToVFS("Outfit-Regular.ttf", paraBase64(partes[1]));
     doc.addFont("Outfit-Regular.ttf", "Outfit", "normal");
-    doc.addFileToVFS("Outfit-Medium.ttf", paraBase64(fontes.medio));
+    doc.addFileToVFS("Outfit-Medium.ttf", paraBase64(partes[2]));
     doc.addFont("Outfit-Medium.ttf", "Outfit", "bold");
-    doc.setFont("Outfit", "normal");
-    var fazenda = (caderno && caderno.fazenda) || {};
-    var donos = nomesResponsaveis(fazenda);
-    var donosTexto = donos.length ? donos.join(" e ") : "em aberto";
-    var local = emBranco(fazenda.local) ? "em aberto" : fazenda.local;
-    var nomeFazenda = emBranco(fazenda.nome) ? "Rebanho Santa Terezinha" : fazenda.nome;
-    doc.setProperties({ title: "Ficha de " + (animal.nome || "animal"), creator: nomeFazenda });
-
-    var margem = 32;
-    var y = 108;
-    var fotoLargura = foto ? 118 : 0;
-    var fotoAltura = foto ? 156 : 0;
-    var fotoTopo = 100;
-
-    doc.setFillColor(248, 244, 239);
-    doc.rect(0, 0, 595.28, 84, "F");
-    doc.setFillColor(217, 132, 74);
-    doc.rect(0, 84, 595.28, 3, "F");
-    doc.setTextColor(28, 28, 28);
     doc.setFont("Outfit", "bold");
     doc.setFontSize(16);
-    doc.text(nomeFazenda, margem, 36);
+    doc.text((caderno.fazenda && caderno.fazenda.nome) || "Caderno", 40, 48);
     doc.setFont("Outfit", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(120, 116, 110);
-    doc.text(local + "  ·  " + donosTexto, margem, 54);
-    doc.text("Ficha gerada em " + C.formatarData(C.paraISO(hoje)), margem, 68);
-
-    if (foto) {
-      doc.addImage("data:image/jpeg;base64," + paraBase64(foto), "JPEG", 595.28 - margem - fotoLargura, fotoTopo, fotoLargura, fotoAltura);
-    }
-
-    function aoLado() {
-      return !!foto && y < fotoTopo + fotoAltura + 6;
-    }
-    function larguraUtil() {
-      return 595.28 - margem * 2 - (aoLado() ? fotoLargura + 16 : 0);
-    }
-    function garantir(altura) {
-      if (y + altura <= 812) return;
-      doc.addPage();
-      y = 40;
-    }
-    function titulo(texto) {
-      garantir(26);
-      y += 10;
-      doc.setFont("Outfit", "bold");
-      doc.setFontSize(8);
-      doc.setTextColor(180, 96, 42);
-      doc.text(texto.toUpperCase(), margem, y);
-      y += 4;
-      doc.setDrawColor(230, 224, 214);
-      doc.setLineWidth(0.4);
-      doc.line(margem, y, margem + larguraUtil(), y);
-      y += 14;
-    }
-    function par(rotulo, valor) {
-      var larguraValor = Math.max(90, larguraUtil() - 148);
-      doc.setFont("Outfit", "normal");
-      doc.setFontSize(10);
-      var linhas = doc.splitTextToSize(String(valor), larguraValor);
-      garantir(linhas.length * 13 + 4);
-      doc.setFont("Outfit", "bold");
-      doc.setFontSize(9);
-      doc.setTextColor(120, 116, 110);
-      doc.text(rotulo, margem, y);
-      doc.setFont("Outfit", "normal");
-      doc.setFontSize(10);
-      doc.setTextColor(28, 28, 28);
-      linhas.forEach(function (linha, indice) {
-        doc.text(linha, margem + 148, y + indice * 13);
-      });
-      y += linhas.length * 13 + 4;
-    }
-
-    secoesPdf(animal, hoje).forEach(function (secao) {
-      titulo(secao[0]);
-      if (secao[0] === "Identificação" && !foto) par("Foto", "em aberto");
-      secao[1].forEach(function (linha) { par(linha[0], linha[1]); });
+    doc.setFontSize(11);
+    var linhas = [
+      ["Nome", animal.nome || "em aberto"],
+      ["Proprietário", donos().join(", ") || "em aberto"],
+      ["Situação", statusDe(animal)],
+      ["Persistência (última/pico)", textoPersistencia(animal)],
+      ["Última pesagem", ultimaReal(animal)],
+      ["Pico", picoReal(animal)],
+    ];
+    linhas.forEach(function (par, indice) {
+      doc.text(par[0] + ": " + par[1], 40, 80 + indice * 18);
     });
-
-    garantir(20);
-    y += 8;
-    doc.setFont("Outfit", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(120, 116, 110);
-    doc.text("Valores calculados neste aparelho, na data da ficha.", margem, y);
-    return doc.output("arraybuffer");
-  }
-
-  function gerarPdfDoAnimal(animal, botao) {
-    if (botao.disabled) return;
-    var rotulo = botao.textContent;
-    botao.disabled = true;
-    botao.textContent = "Gerando…";
-    var hoje = new Date();
-    var foto = srcSegura(animal.foto)
-      ? recortarFoto(srcSegura(animal.foto), animal.fotoPosicao || "center 30%")
-      : Promise.resolve(null);
-    Promise.all([
-      carregarScript("js/vendor/jspdf.umd.min.js"),
-      fetch("fonts/outfit-400.ttf").then(function (r) { if (!r.ok) throw new Error("fonte"); return r.arrayBuffer(); }),
-      fetch("fonts/outfit-500.ttf").then(function (r) { if (!r.ok) throw new Error("fonte"); return r.arrayBuffer(); }),
-      foto,
-    ]).then(function (partes) {
-      return montarPdf(partes[0], { regular: partes[1], medio: partes[2] }, partes[3], animal, hoje);
-    }).then(function (bytes) {
-      var nome = "ficha-" + String(animal.id).replace(/[^a-z0-9-]+/gi, "") + ".pdf";
-      baixarBytes(bytes, nome || "ficha.pdf");
-    }).catch(function (erro) {
-      console.error(erro);
-      botao.textContent = "Tentar de novo";
-    }).then(function () {
-      botao.disabled = false;
-      if (botao.textContent === "Gerando…") botao.textContent = rotulo;
-    });
-  }
-
-  function htmlDetalhe(animal) {
-    var hoje = new Date();
-    var status = C.statusReprodutivo(animal, hoje);
-    var parto = ultimoParto(animal);
-    var partoTexto = parto
-      ? C.formatarData(parto.data) + (parto.sexoCria ? " (" + parto.sexoCria + ")" : "")
-      : "";
-    var peso = emBranco(animal.pesoKg) ? "" : numeroPt(animal.pesoKg) + " kg";
-    var obs = String(animal.observacoes || "")
-      .split("|")
-      .map(function (parte) { return parte.trim(); })
-      .filter(Boolean);
-    var obsHtml = obs.length
-      ? '<section class="observacoes"><h3>Observações do cadastro</h3><ul>' +
-        obs.map(function (parte) { return "<li>" + esc(parte) + "</li>"; }).join("") +
-        "</ul></section>"
-      : "";
-    var reproducao = htmlReproducao(animal);
-    var contador = "";
-    var painelRepro = reproducao;
-    var marcador = 'data-testid="dias-parto"';
-    if (reproducao.indexOf(marcador) !== -1) {
-      var inicio = reproducao.indexOf('<p class="contador"');
-      var fim = reproducao.indexOf("</p>", inicio) + 4;
-      contador = reproducao.slice(inicio, fim);
-      painelRepro = reproducao.slice(0, inicio) + reproducao.slice(fim);
-    }
-
-    return (
-      '<article class="ficha" data-testid="detalhe" data-animal="' + esc(animal.id) + '">' +
-      '<div class="acoes-ficha">' +
-      '<a class="voltar" href="#' + esc(animal.grupo) + '">' + esc(VOLTAR[animal.grupo] || "Voltar") + "</a>" +
-      '<button type="button" class="baixar-pdf" data-testid="baixar-pdf" data-baixar-pdf="' + esc(animal.id) + '">Baixar PDF</button>' +
-      (editorAtivo ? '<a class="toque toque-discreto" href="#animal/' + encodeURIComponent(animal.id) + '/editar">Editar</a>' : "") +
-      "</div>" +
-      '<header class="cabeca-ficha">' +
-      htmlFoto(animal, "foto-grande") +
-      "<div>" +
-      '<div class="titulo-animal"><h2>' + esc(animal.nome) + "</h2>" +
-      (status ? '<span class="' + classePill(status) + '">' + esc(status) + "</span>" : "") +
-      "</div>" +
-      '<p class="cat-grande">' + esc(animal.categoria || "") + "</p>" +
-      contador +
-      "</div></header>" +
-      htmlLactacao(animal) +
-      htmlIndicadoresFicha(animal, hoje) +
-      '<section class="painel"><h3>Cadastro</h3><dl class="dados">' +
-      campoDado("Nº", animal.numero == null ? "" : String(animal.numero), true) +
-      campoDado("Raça", animal.raca || "", true) +
-      campoDado("Categoria", animal.categoria || "", true) +
-      campoDado("Data de cadastro", animal.dataCadastro ? C.formatarData(animal.dataCadastro) : "", true) +
-      campoDado("Peso", peso, true) +
-      campoDado("Data da pesagem", animal.dataPesagem ? C.formatarData(animal.dataPesagem) : "", true) +
-      campoDado("Cria", animal.ordemCria || "", false) +
-      campoDado("Último parto", partoTexto, false) +
-      "</dl></section>" +
-      painelRepro +
-      htmlGrafico(animal) +
-      htmlGenealogia(animal, !!C.touroDaGestacao(animal)) +
-      obsHtml +
-      htmlAuditoria(animal) +
-      "</article>"
-    );
-  }
-
-  function htmlLista(grupo) {
-    var animais = animaisDoGrupo(grupo);
-    if (!animais.length) {
-      var aba = ABAS.filter(function (item) { return item.id === grupo; })[0];
-      return painelVazio("Nenhum animal neste grupo", "Quando houver " + (aba ? aba.nome.toLowerCase() : "animais") + " no caderno, os cartões aparecem aqui.");
-    }
-    return '<div class="grade">' + animais.map(htmlCartao).join("") + "</div>";
-  }
-
-  function contagemAba(id) {
-    return animaisDoGrupo(id).length;
-  }
-
-  function nomesResponsaveis(fazenda) {
-    if (fazenda && Array.isArray(fazenda.responsaveis)) {
-      return fazenda.responsaveis.filter(function (nome) { return !emBranco(nome); });
-    }
-    if (fazenda && !emBranco(fazenda.responsavel)) return [fazenda.responsavel];
-    return [];
-  }
-
-  function saudacaoDe(agora) {
-    var hora = agora.getHours();
-    if (hora >= 5 && hora < 12) return "Bom dia";
-    if (hora >= 12 && hora < 18) return "Boa tarde";
-    return "Boa noite";
-  }
-
-  function textoHora(agora) {
-    return agora.toLocaleTimeString("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    });
-  }
-
-  function textoData(agora) {
-    var texto = agora.toLocaleDateString("pt-BR", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
-    return texto.charAt(0).toLowerCase() + texto.slice(1);
-  }
-
-  function icone(id) {
-    var tracos = {
-      visao: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.4"/>',
-      vacas: '<path d="M7 15c0-3.2 2.2-5.5 5-5.5S17 11.8 17 15v2H7z"/><path d="M8.5 9.5 7 6M15.5 9.5 17 6"/><path d="M9 17.5h6"/>',
-      novilhas: '<circle cx="12" cy="8" r="2.4"/><path d="M7 19c.7-3.2 2.4-5 5-5s4.3 1.8 5 5"/>',
-      bezerros: '<circle cx="12" cy="9" r="2.2"/><path d="M8 18.5c.6-2.6 2-4 4-4s3.4 1.4 4 4"/>',
-      bois: '<path d="M5 10.5 7.2 7l1.6 2.2h6.4L16.8 7 19 10.5"/><path d="M7 12h10v4.2a2.4 2.4 0 0 1-2.4 2.4H9.4A2.4 2.4 0 0 1 7 16.2z"/>',
-    };
-    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      (tracos[id] || tracos.visao) + "</svg>";
-  }
-
-  function vacasPrenhes(hoje) {
-    return (caderno.animais || []).filter(function (animal) {
-      return animal.grupo === "vacas" && C.emGestacao(animal, hoje);
-    });
-  }
-
-  function novilhasPrenhes() {
-    return (caderno.animais || []).filter(function (animal) {
-      return animal.grupo === "novilhas" && C.emGestacao(animal);
-    });
-  }
-
-  function proximoParto(hoje) {
-    var melhor = null;
-    (caderno.animais || []).forEach(function (animal) {
-      var datas = C.datasReprodutivas(animal, hoje);
-      if (!datas) return;
-      if (!melhor || datas.dias < melhor.datas.dias) melhor = { animal: animal, datas: datas };
-    });
-    return melhor;
-  }
-
-  function linhasLeite() {
-    return (caderno.animais || []).filter(function (animal) {
-      return animal.leite && animal.leite.pesagens && animal.leite.pesagens.length;
-    }).map(function (animal) {
-      var detalhe = C.detalheLeite(animal, new Date());
-      return {
-        nome: animal.nome,
-        ultima: detalhe.ultima.kgDia,
-        pico: detalhe.pico,
-        media: detalhe.media,
-      };
-    });
-  }
-
-  function somaLeite(linhas, campo) {
-    var total = 0;
-    for (var i = 0; i < linhas.length; i += 1) total += Number(linhas[i][campo]);
-    return total;
-  }
-
-  function htmlBarrasLeite(linhas) {
-    if (!linhas.length) return "";
-    var maior = 0;
-    linhas.forEach(function (linha) { if (linha.ultima > maior) maior = linha.ultima; });
-    if (!maior) maior = 1;
-    return '<div class="barras-finas" aria-hidden="true">' + linhas.map(function (linha) {
-      var altura = Math.max(8, Math.round((linha.ultima / maior) * 100));
-      return '<span title="' + esc(linha.nome) + " " + esc(numeroPt(linha.ultima)) + ' kg/dia" style="height:' + altura + '%"></span>';
-    }).join("") + "</div>";
-  }
-
-  function htmlCartaoLeite() {
-    var linhas = linhasLeite();
-    var legenda = {
-      ultima: "soma das últimas pesagens de cada vaca",
-      pico: "soma dos picos de cada vaca",
-      media: "soma das médias de cada vaca",
-    };
-    var campo = modoLeite === "pico" || modoLeite === "media" ? modoLeite : "ultima";
-    var botoes = ["ultima", "pico", "media"].map(function (modo) {
-      var nome = modo === "ultima" ? "Última" : modo === "pico" ? "Pico" : "Média";
-      return '<button type="button" class="interruptor" data-leite="' + modo + '" aria-pressed="' +
-        (campo === modo ? "true" : "false") + '"><span>' + nome + "</span></button>";
-    }).join("");
-    var numero = linhas.length
-      ? esc(numeroPt(somaLeite(linhas, campo))) + '<small>kg/dia</small>'
-      : traco();
-    var conta = linhas.map(function (linha) {
-      return linha.nome + " " + numeroPt(linha[campo]);
-    }).join(" + ");
-    var soma = linhas.length ? numeroPt(somaLeite(linhas, campo)) : "";
-    var explicacao = linhas.length
-      ? legenda[campo] + ": " + conta + " = " + soma
-      : "Nenhuma pesagem de leite lançada";
-    return (
-      '<article class="metrica" id="cartao-leite" data-testid="leite-rebanho">' +
-      '<div class="metrica-topo"><p class="rotulo">Leite</p><div class="interruptores" role="group" aria-label="Como somar o leite">' +
-      botoes + "</div></div>" +
-      '<p class="numero">' + numero + "</p>" +
-      '<p class="sub" data-testid="conta-rebanho">' + esc(explicacao) + "</p>" +
-      htmlBarrasLeite(linhas) +
-      "</article>"
-    );
-  }
-
-  function htmlMetricas() {
-    var hoje = new Date();
-    var animais = caderno.animais || [];
-    var prenhes = vacasPrenhes(hoje);
-    var novilhas = novilhasPrenhes();
-    var proximo = proximoParto(hoje);
-    var pesos = animais.filter(function (animal) { return typeof animal.pesoKg === "number"; });
-    var somaPeso = 0;
-    pesos.forEach(function (animal) { somaPeso += animal.pesoKg; });
-    var mediaPeso = pesos.length ? somaPeso / pesos.length : null;
-    var chipNovilha = novilhas.length
-      ? '<span class="chip chip-ok">' + novilhas.length + (novilhas.length === 1 ? " novilha" : " novilhas") + "</span>"
-      : "";
-    var partoNumero = traco();
-    var partoSub = "Nenhuma gestação com previsão";
-    if (proximo) {
-      var dias = proximo.datas.dias;
-      var unidade = dias === 1 ? "dia" : "dias";
-      partoNumero = (dias < 0 ? esc(String(Math.abs(dias))) : esc(String(dias))) + "<small>" + unidade + "</small>";
-      if (dias === 0) partoNumero = "Hoje";
-      partoSub = esc(proximo.animal.nome) + " · " + esc(C.formatarData(C.paraISO(proximo.datas.parto)));
-    }
-    return (
-      '<section class="metricas" aria-label="Resumo do rebanho">' +
-      '<article class="metrica" data-testid="total-animais"><p class="rotulo">Animais</p>' +
-      '<p class="numero">' + animais.length + "</p>" +
-      '<p class="sub">lançados no caderno</p></article>' +
-      '<article class="metrica" data-testid="vacas-prenhes"><div class="metrica-topo"><p class="rotulo">Vacas prenhes</p>' +
-      chipNovilha + "</div>" +
-      '<p class="numero">' + prenhes.length + "</p>" +
-      '<p class="sub">com gestação em andamento</p></article>' +
-      htmlCartaoLeite() +
-      '<article class="metrica metrica-parto" data-testid="proximo-parto"><p class="rotulo">Próximo parto</p>' +
-      '<p class="numero">' + partoNumero + "</p>" +
-      '<p class="sub">' + partoSub + "</p></article>" +
-      '<article class="metrica" data-testid="peso-medio"><p class="rotulo">Peso médio</p>' +
-      '<p class="numero">' + (mediaPeso == null ? traco() : esc(numeroPt(mediaPeso)) + "<small>kg</small>") + "</p>" +
-      '<p class="sub">média dos ' + pesos.length + " pesos lançados</p></article>" +
-      htmlProducaoRebanho(animais, hoje) +
-      htmlResumoRepro(animais, hoje) +
-      "</section>"
-    );
-  }
-
-  function tituloSecao(atual) {
-    if (atual.tipo === "animal") return "Ficha";
-    if (atual.tipo === "lancar") return "Lançamento";
-    if (atual.tipo === "novo") return "Novo animal";
-    if (atual.tipo === "editar") return "Editar";
-    var item = NAV.filter(function (nav) { return nav.id === atual.grupo; })[0];
-    return item ? item.nome : "Visão geral";
-  }
-
-  function navEstaAtiva(id, atual, animal) {
-    if (atual.tipo === "lista") return atual.grupo === id;
-    if (atual.tipo === "animal" && animal) return animal.grupo === id;
-    return false;
-  }
-
-  function htmlNavegacao(atual, animal) {
-    return '<nav class="nav-icone" aria-label="Seções">' + NAV.map(function (item) {
-      var ativa = navEstaAtiva(item.id, atual, animal);
-      return '<a href="#' + item.id + '" title="' + esc(item.nome) + '"' +
-        (ativa ? ' aria-current="page"' : "") + ">" + icone(item.id) +
-        '<span class="sr-only">' + esc(item.nome) + "</span></a>";
-    }).join("") + "</nav>";
-  }
-
-  function textoSelo(atual, animal) {
-    if (atual.tipo === "lancar") return "";
-    if (atual.tipo === "animal" && animal) {
-      return C.statusReprodutivo(animal, new Date()) || animal.categoria || "";
-    }
-    if (atual.grupo === "visao") {
-      var n = vacasPrenhes(new Date()).length;
-      return n + (n === 1 ? " vaca prenhe" : " vacas prenhes");
-    }
-    var quantidade = contagemAba(atual.grupo);
-    if (quantidade == null) return "";
-    return quantidade + (quantidade === 1 ? " lançado" : " lançados");
-  }
-
-  function htmlCorpo(atual) {
-    if (atual.tipo === "lancar") return { animal: null, html: htmlLancamento() };
-    if (atual.tipo === "novo" || atual.tipo === "editar") return { animal: null, html: htmlCadastro(atual) };
-    if (atual.tipo === "animal") {
-      var animal = (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0];
-      if (!animal) {
-        return {
-          animal: null,
-          html: painelVazio("Animal não encontrado", "Esse identificador não está no caderno.") +
-            '<p><a class="voltar" href="#visao">Ver o rebanho</a></p>',
-        };
-      }
-      return { animal: animal, html: htmlDetalhe(animal) };
-    }
-    if (atual.grupo === "visao") {
-      var cartoes = (caderno.animais || []).map(htmlCartao).join("");
-      return {
-        animal: null,
-        html: window.CadernoHoje.htmlHoje(C, caderno.animais || [], new Date()) + htmlMetricas() + '<h2 class="titulo-lista">Animais</h2><div class="grade">' + cartoes + "</div>",
-      };
-    }
-    return { animal: null, html: htmlLista(atual.grupo) };
-  }
-
-  function render() {
-    var fazenda = caderno.fazenda || {};
-    var nome = fazenda.nome || "Rebanho Santa Terezinha";
-    var local = fazenda.local || "";
-    var donos = nomesResponsaveis(fazenda);
-    var atual = rota();
-    var corpo = htmlCorpo(atual);
-    var agora = new Date();
-    document.title = (corpo.animal ? corpo.animal.nome + " · " : "") + nome + (local ? " · " + local : "");
-    var selo = textoSelo(atual, corpo.animal);
-    app.classList.remove("carregando");
-    document.body.classList.toggle("modo-edicao", !!editorAtivo);
-    app.innerHTML =
-      '<div class="palco">' +
-      (editorAtivo ? '<div class="barra-edicao" data-testid="modo-edicao">Modo edição</div>' : "") +
-      '<div class="moldura">' +
-      '<aside class="coluna">' +
-      '<p class="relogio" id="relogio" data-testid="relogio">' + esc(textoHora(agora)) + "</p>" +
-      '<p class="saudacao" id="saudacao" data-testid="saudacao">' + esc(saudacaoDe(agora)) + "</p>" +
-      '<p class="data-hoje" id="data-hoje" data-testid="data-hoje">' + esc(textoData(agora)) + "</p>" +
-      '<p class="nome-fazenda">' + esc(nome) + "</p>" +
-      (local ? '<p class="local-fazenda">' + esc(local) + "</p>" : "") +
-      (donos.length
-        ? '<p class="papel-donos">Proprietário</p><p class="donos" data-testid="proprietarios">' +
-          donos.map(esc).join("<br>") + "</p>"
-        : "") +
-      "<h1 class=\"secao\">" + esc(tituloSecao(atual)) + "</h1>" +
-      (selo ? '<p class="selo-estado"><span class="ponto" aria-hidden="true"></span>' + esc(selo) + "</p>" : "") +
-      contatoHtml(fazenda.contato).replace('class="contato"', 'class="contato-fino"') +
-      htmlEstadoPlanilha() +
-      "</aside>" +
-      htmlNavegacao(atual, corpo.animal) +
-      '<main class="conteudo entrando" data-pronto="1">' + corpo.html + "</main>" +
-      htmlRodape() +
-      "</div></div>";
-    preencherAuditoria();
-    var corrente = app.querySelector('.nav-icone a[aria-current="page"]');
-    if (corrente && corrente.scrollIntoView) {
-      corrente.scrollIntoView({ inline: "center", block: "nearest" });
-    }
-    marcarAlvosRevelar();
-    window.requestAnimationFrame(function () {
-      window.requestAnimationFrame(function () {
-        promoverRevelar();
-      });
-    });
-  }
-
-  function movimentoReduzido() {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }
-
-  function duracaoMs(nome, fallback) {
-    var bruto = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
-    var numero = parseFloat(bruto);
-    if (!Number.isFinite(numero)) return fallback;
-    return bruto.indexOf("ms") === -1 ? numero * 1000 : numero;
-  }
-
-  var observadorRevelar = null;
-
-  function revelarLigado() {
-    return document.documentElement.classList.contains("js-revelar");
-  }
-
-  function marcarAlvosRevelar() {
-    if (!revelarLigado()) return;
-    var grupos = app.querySelectorAll(".metricas, .grade, .ficha");
-    grupos.forEach(function (grupo) {
-      var indice = 0;
-      Array.prototype.forEach.call(grupo.children, function (filho) {
-        if (!filho.matches(".metrica, .cartao, .cabeca-ficha, .painel, .observacoes, .arvore-bloco")) return;
-        filho.classList.add("revelar", "aguardando");
-        filho.style.setProperty("--revelar-i", String(indice));
-        indice += 1;
-      });
-    });
-    app.querySelectorAll(".tabela-leite, .conteudo > .vazio").forEach(function (el, indice) {
-      el.classList.add("revelar", "aguardando");
-      if (!el.style.getPropertyValue("--revelar-i")) {
-        el.style.setProperty("--revelar-i", String(indice));
-      }
-    });
-  }
-
-  function promoverRevelar() {
-    if (!revelarLigado()) return;
-    if (observadorRevelar) observadorRevelar.disconnect();
-    observadorRevelar = new IntersectionObserver(function (entradas) {
-      entradas.forEach(function (entrada) {
-        if (!entrada.isIntersecting) return;
-        mostrarRevelar(entrada.target);
-        observadorRevelar.unobserve(entrada.target);
-      });
-    }, { root: null, rootMargin: "0px 0px -32px 0px", threshold: 0.08 });
-
-    var altura = window.innerHeight || document.documentElement.clientHeight;
-    app.querySelectorAll(".revelar.aguardando:not(.visivel)").forEach(function (el) {
-      var topo = el.getBoundingClientRect().top;
-      if (topo < altura - 24) mostrarRevelar(el);
-      else observadorRevelar.observe(el);
-    });
-  }
-
-  function mostrarRevelar(el) {
-    el.classList.add("visivel");
-    var indice = parseInt(el.style.getPropertyValue("--revelar-i"), 10) || 0;
-    var espera = duracaoMs("--dur-entrar", 320) + indice * duracaoMs("--revelar-passo", 40) + 70;
-    window.setTimeout(function () {
-      el.classList.remove("aguardando");
-    }, espera);
-  }
-
-  function trocarVista() {
-    var main = document.querySelector(".conteudo");
-    if (!main || movimentoReduzido()) {
-      render();
-      window.scrollTo(0, 0);
-      return;
-    }
-    if (main.classList.contains("saindo")) return;
-    main.classList.remove("entrando");
-    window.requestAnimationFrame(function () {
-      main.classList.add("saindo");
-      window.setTimeout(function () {
-        render();
-        window.scrollTo(0, 0);
-      }, duracaoMs("--dur-rapida", 180));
-    });
-  }
-
-  function atualizarRelogio() {
-    var agora = new Date();
-    var relogio = document.getElementById("relogio");
-    var saudacao = document.getElementById("saudacao");
-    var dataHoje = document.getElementById("data-hoje");
-    if (relogio) relogio.textContent = textoHora(agora);
-    if (saudacao) saudacao.textContent = saudacaoDe(agora);
-    if (dataHoje) dataHoje.textContent = textoData(agora);
-  }
-
-  if ("IntersectionObserver" in window && !movimentoReduzido()) {
-    document.documentElement.classList.add("js-revelar");
-  }
-
-  function armazenamento() {
-    try {
-      var chave = "caderno-teste";
-      window.localStorage.setItem(chave, "1");
-      window.localStorage.removeItem(chave);
-      return window.localStorage;
-    } catch (erro) {
-      return F.memoria();
-    }
-  }
-
-  function textoPendentes() {
-    var n = F.contar(armazenamento());
-    if (!n) return "";
-    return n === 1 ? "1 lançamento pendente" : n + " lançamentos pendentes";
-  }
-
-  function htmlRodape() {
-    var pendente = textoPendentes();
-    var linha = pendente ? '<p class="pendentes" data-testid="fila-pendente">' + esc(pendente) + "</p>" : "";
-    var acoes;
-    if (sessao && editorAtivo) {
-      acoes = '<a class="toque toque-discreto" href="#novo">Novo animal</a>' +
-        '<a class="toque toque-discreto" href="#lancar">Lançar</a>' +
-        '<button type="button" class="toque toque-discreto" data-sair>Sair</button>';
-    } else if (sessao) {
-      acoes = '<button type="button" class="toque toque-discreto" data-sair>Sair</button>';
-    } else {
-      acoes = '<button type="button" class="toque toque-discreto" data-entrar>Entrar</button>';
-    }
-    var form = "";
-    if (entrarAberto && !sessao) {
-      form = '<form class="entrar-form" data-form-entrar>' +
-        '<label for="entrar-email">E-mail</label>' +
-        '<input id="entrar-email" class="toque" type="email" autocomplete="email" required>' +
-        '<button type="submit" class="toque">Enviar link</button>' +
-        (entrarAviso ? '<p role="status">' + esc(entrarAviso) + "</p>" : "") +
-        "</form>";
-    }
-    return '<footer class="rodape-caderno">' + linha + form + '<div class="rodape-acoes">' + acoes + "</div></footer>";
-  }
-
-  function htmlAuditoria(animal) {
-    if (!editorAtivo) return "";
-    return '<section class="painel" data-testid="auditoria" data-auditoria="' + esc(animal.id) + '">' +
-      "<h3>Histórico de mudanças</h3><p class=\"nota\">Carregando…</p></section>";
-  }
-
-  function preencherAuditoria() {
-    if (!editorAtivo || !supabase) return;
-    var caixa = document.querySelector("[data-auditoria]");
-    if (!caixa) return;
-    var animalId = caixa.getAttribute("data-auditoria");
-    Api.lerAuditoria(supabase, animalId).then(function (linhas) {
-      if (!caixa.parentNode) return;
-      var lista = (linhas || []).map(function (linha) {
-        var quando = linha.quando
-          ? new Date(linha.quando).toLocaleString("pt-BR", { hourCycle: "h23" })
-          : "";
-        var acao = linha.acao === "insert" ? "inclusão" : linha.acao === "delete" ? "exclusão" : "alteração";
-        return "<li>" + esc(quando) + " · " + esc(acao) + " · conta do editor</li>";
-      }).join("");
-      caixa.innerHTML = "<h3>Histórico de mudanças</h3>" +
-        (lista ? "<ul class=\"historico-mudancas\">" + lista + "</ul>" : '<p class="nota">Nenhuma mudança registrada.</p>');
-    }).catch(function () {
-      if (caixa.parentNode) {
-        caixa.innerHTML = "<h3>Histórico de mudanças</h3><p class=\"nota\">Histórico indisponível.</p>";
-      }
-    });
-  }
-
-  function lerCamposLancamento() {
-    var data = document.querySelector("[data-lancar-data]");
-    var kg = document.querySelector("[data-lancar-kg]");
-    var touro = document.querySelector("[data-lancar-touro]");
-    if (data) lancamentoUi.data = data.value;
-    if (kg) lancamentoUi.kg = kg.value;
-    if (touro) lancamentoUi.touro = touro.value;
-  }
-
-  function proximoMes(animalId) {
-    var maximo = 0;
-    (caderno._eventos || []).forEach(function (evento) {
-      if (evento.animal_id === animalId && evento.tipo === "pesagem_leite" && Number(evento.mes) > maximo) {
-        maximo = Number(evento.mes);
-      }
-    });
-    return maximo + 1;
-  }
-
-  function proximaOrdem(animalId) {
-    var maximo = 0;
-    (caderno._eventos || []).forEach(function (evento) {
-      if (evento.animal_id === animalId && Number(evento.ordem) > maximo) maximo = Number(evento.ordem);
-    });
-    return maximo + 1;
-  }
-
-  function linhaEvento(entrada, existente) {
-    var tipo = V.tipoBanco(entrada.tipo);
-    var mes = null;
-    if (tipo === "pesagem_leite") mes = existente && existente.mes ? existente.mes : proximoMes(entrada.animalId);
-    if (tipo === "pesagem_peso") mes = existente && existente.mes ? existente.mes : 1;
-    var linha = {
-      animal_id: entrada.animalId,
-      tipo: tipo,
-      data: entrada.data,
-      mes: mes,
-      kg: tipo === "pesagem_leite" || tipo === "pesagem_peso" ? entrada.kg : null,
-      touro: tipo === "ia" ? (entrada.touro || null) : null,
-      sexoCria: null,
-      anotacao: null,
-      rotulo: tipo === "parto" ? "Parto" : tipo === "ia" ? "IA" : tipo === "cio" ? "Cio" : null,
-      subtipo: null,
-      fonte: null,
-      ordem: existente && existente.ordem ? existente.ordem : proximaOrdem(entrada.animalId),
-    };
-    linha.id = entrada.substituir && existente && existente.id
-      ? existente.id
-      : window.CadernoAdaptador.idEvento(linha);
-    return linha;
-  }
-
-  function gravarLancamento(linha, idAntigo) {
-    return Api.gravarEvento(supabase, linha, idAntigo).then(function () {
-      var animal = (caderno.animais || []).filter(function (item) { return item.id === linha.animal_id; })[0];
-      var mudanca = C.atualizacaoPorIA(animal, linha);
-      if (!mudanca) return null;
-      return Api.salvarAnimal(supabase, Object.assign({ id: animal.id }, mudanca), false).then(function () {
-        Object.assign(animal, mudanca);
-      });
-    });
-  }
-
-  function aplicarNoCaderno(entrada, linha) {
-    var animal = (caderno.animais || []).filter(function (item) { return item.id === entrada.animalId; })[0];
-    if (!animal) return;
-    if (!caderno._eventos) caderno._eventos = [];
-    var idx = -1;
-    caderno._eventos.forEach(function (evento, indice) {
-      if (evento.id === linha.id) idx = indice;
-    });
-    if (idx >= 0) caderno._eventos[idx] = linha;
-    else caderno._eventos.push(linha);
-    if (linha.tipo === "pesagem_leite") {
-      if (!animal.leite) animal.leite = { dataParto: null, pesagens: [] };
-      var achou = false;
-      animal.leite.pesagens.forEach(function (pesagem) {
-        if (pesagem.data === linha.data) {
-          pesagem.kgDia = Number(linha.kg);
-          achou = true;
-        }
-      });
-      if (!achou) {
-        animal.leite.pesagens.push({ mes: linha.mes, kgDia: Number(linha.kg), data: linha.data });
-      }
-    } else if (linha.tipo === "pesagem_peso") {
-      if (!animal.dataPesagem || linha.data >= animal.dataPesagem) {
-        animal.pesoKg = Number(linha.kg);
-        animal.dataPesagem = linha.data;
-      }
-    } else if (linha.tipo === "parto" || linha.tipo === "ia" || linha.tipo === "cio") {
-      if (!animal.historico) animal.historico = [];
-      var historico = animal.historico.filter(function (item) {
-        return !(item.tipo === linha.tipo && item.data === linha.data);
-      });
-      var item = { tipo: linha.tipo, data: linha.data, rotulo: linha.rotulo || "" };
-      if (linha.touro) item.touro = linha.touro;
-      historico.push(item);
-      animal.historico = historico;
-      if (linha.tipo === "parto" && animal.leite && (!animal.leite.dataParto || linha.data > animal.leite.dataParto)) animal.leite.dataParto = linha.data;
-    }
-  }
-
-  function htmlLancamento() {
-    if (editorAtivo && !lancamentoUi.data) lancamentoUi.data = V.dataHoje(new Date());
-    return window.CadernoLancamento.htmlLancamento({
-      editor: editorAtivo,
-      animais: (caderno && caderno.animais) || [],
-      ui: lancamentoUi,
-      pendente: textoPendentes(),
-    });
-  }
-
-  function htmlCadastro(atual) {
-    if (!editorAtivo) {
-      return '<section class="lancamento" data-testid="cadastro-animal"><h2>Cadastro</h2><p>Entre para editar.</p></section>';
-    }
-    var animal = atual.tipo === "editar"
-      ? (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0]
-      : null;
-    if (atual.tipo === "editar" && !animal) {
-      return painelVazio("Animal não encontrado", "Esse identificador não está no caderno.");
-    }
-    var posicao = 30;
-    var casa = animal && /([0-9.]+)\s*%/.exec(animal.fotoPosicao || "");
-    if (casa) posicao = Number(casa[1]);
-    return window.CadernoCadastro.htmlFormulario(animal, {
-      aviso: cadastroUi.aviso,
-      confirmar: cadastroUi.confirmar,
-      posicao: posicao,
-    });
-  }
-
-  function eventoExistente(animalId, tipoBanco, data) {
-    return (caderno._eventos || []).filter(function (evento) {
-      return evento.animal_id === animalId && evento.tipo === tipoBanco && evento.data === data;
-    })[0] || null;
-  }
-
-  function limparLancamento(aviso) {
-    lancamentoUi.animalId = "";
-    lancamentoUi.tipo = "";
-    lancamentoUi.kg = "";
-    lancamentoUi.touro = "";
-    lancamentoUi.data = V.dataHoje(new Date());
-    lancamentoUi.duplicado = null;
-    lancamentoUi.aviso = aviso;
-  }
-
-  function salvarLancamento(substituir) {
-    if (salvando || !editorAtivo) return;
-    lerCamposLancamento();
-    var entrada = {
-      animalId: lancamentoUi.animalId,
-      tipo: lancamentoUi.tipo,
-      data: lancamentoUi.data,
-      kg: lancamentoUi.kg,
-      touro: lancamentoUi.touro,
-    };
-    var fila = F.pendentes(armazenamento());
-    var resultado = V.validarLancamento(entrada, caderno._eventos || [], fila);
-    if (!resultado.ok) {
-      lancamentoUi.aviso = resultado.mensagens.join(" ");
-      lancamentoUi.duplicado = null;
-      render();
-      return;
-    }
-    if (resultado.duplicado && !substituir) {
-      lancamentoUi.duplicado = resultado.duplicado;
-      lancamentoUi.aviso = "";
-      render();
-      return;
-    }
-    entrada.kg = resultado.kg;
-    entrada.substituir = substituir === true;
-    var guardados = armazenamento();
-    F.pendentes(guardados).forEach(function (item) {
-      if (item.animalId === entrada.animalId && item.tipo === entrada.tipo && item.data === entrada.data) {
-        F.retirar(guardados, item.id);
-      }
-    });
-    var existente = eventoExistente(entrada.animalId, resultado.tipoBanco, entrada.data);
-    var linha = linhaEvento(entrada, existente);
-    salvando = true;
-    var enviar = !navigator.onLine
-      ? Promise.reject(new Error("offline"))
-      : gravarLancamento(linha, substituir && existente ? existente.id : "");
-    enviar.then(function () {
-      aplicarNoCaderno(entrada, linha);
-      salvando = false;
-      limparLancamento("Salvo. Pode lançar o próximo.");
-      render();
-    }).catch(function () {
-      F.enfileirar(armazenamento(), {
-        animalId: entrada.animalId,
-        tipo: entrada.tipo,
-        data: entrada.data,
-        kg: entrada.kg,
-        touro: entrada.touro,
-        substituir: substituir === true,
-        existenteId: existente ? existente.id : "",
-      });
-      salvando = false;
-      limparLancamento("Guardado neste aparelho. Será enviado quando a conexão voltar.");
-      render();
-    });
-  }
-
-  function salvarAnimalForm(form) {
-    if (!editorAtivo || !supabase) return;
-    var linha = window.CadernoCadastro.lerFormulario(form);
-    var novo = form.getAttribute("data-novo") === "1";
-    if (!linha.nome || !linha.id) {
-      cadastroUi.aviso = "Informe o nome.";
-      render();
-      return;
-    }
-    if (novo && (caderno.animais || []).some(function (animal) { return animal.id === linha.id; })) {
-      cadastroUi.aviso = "Já existe um animal com esse identificador.";
-      render();
-      return;
-    }
-    if (!navigator.onLine) {
-      cadastroUi.aviso = "Sem conexão. O animal não foi salvo.";
-      render();
-      return;
-    }
-    Api.salvarAnimal(supabase, linha, novo).then(function () {
-      if (novo) {
-        caderno.animais.push({
-          id: linha.id,
-          nome: linha.nome,
-          numero: linha.numero,
-          grupo: linha.grupo,
-          categoria: linha.categoria,
-          raca: linha.raca,
-          dataCadastro: linha.dataCadastro,
-          dataIA: linha.dataIA,
-          gestacaoAtual: linha.gestacaoAtual,
-          ordemCria: linha.ordemCria,
-          observacoes: linha.observacoes,
-          pesoKg: null,
-          dataPesagem: null,
-          leite: null,
-          historico: [],
-          genealogia: { touro: "", mae: "", avoMaterno: "", avoMaterna: "" },
-          foto: "",
-        });
-      } else {
-        var animal = (caderno.animais || []).filter(function (item) { return item.id === linha.id; })[0];
-        if (animal) {
-          animal.nome = linha.nome;
-          animal.numero = linha.numero;
-          animal.grupo = linha.grupo;
-          animal.categoria = linha.categoria;
-          animal.raca = linha.raca;
-          animal.dataCadastro = linha.dataCadastro;
-          animal.dataIA = linha.dataIA;
-          animal.gestacaoAtual = linha.gestacaoAtual;
-          animal.ordemCria = linha.ordemCria;
-          animal.observacoes = linha.observacoes;
-        }
-      }
-      cadastroUi.aviso = "";
-      cadastroUi.confirmar = false;
-      location.hash = "animal/" + encodeURIComponent(linha.id);
-    }).catch(function () {
-      cadastroUi.aviso = "Não foi possível salvar.";
-      render();
-    });
-  }
-
-  function excluirAnimalAtual() {
-    var atual = rota();
-    if (!editorAtivo || !supabase || atual.tipo !== "editar") return;
-    if (!navigator.onLine) {
-      cadastroUi.aviso = "Sem conexão. O animal não foi excluído.";
-      render();
-      return;
-    }
-    Api.excluirAnimal(supabase, atual.id).then(function () {
-      caderno.animais = (caderno.animais || []).filter(function (animal) { return animal.id !== atual.id; });
-      cadastroUi.confirmar = false;
-      location.hash = "visao";
-    }).catch(function () {
-      cadastroUi.aviso = "Não foi possível excluir.";
-      render();
-    });
-  }
-
-  function enviarFotoAtual() {
-    var atual = rota();
-    var input = document.querySelector("[data-foto-arquivo]");
-    var posicao = document.querySelector("[data-foto-posicao]");
-    var arquivo = input && input.files && input.files[0];
-    if (!editorAtivo || !supabase || !arquivo || atual.tipo !== "editar") return;
-    if (!navigator.onLine) {
-      cadastroUi.aviso = "Sem conexão. A foto não foi enviada.";
-      render();
-      return;
-    }
-    var animal = (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0];
-    if (!animal) return;
-    var percentual = posicao ? posicao.value : 30;
-    window.CadernoFoto.arquivoParaWebp(arquivo, percentual).then(function (blob) {
-      var caminho = "animais/" + animal.id + ".webp";
-      return Api.enviarFoto(supabase, caminho, blob).then(function () {
-        var base = (window.CADERNO_CONFIG.SUPABASE_URL || "").replace(/\/$/, "");
-        var url = base + "/storage/v1/object/public/fotos/" + caminho;
-        var fotoPosicao = window.CadernoFoto.posicaoCss(percentual);
-        return Api.salvarAnimal(supabase, { id: animal.id, foto: url, fotoPosicao: fotoPosicao }, false).then(function () {
-          animal.foto = url;
-          animal.fotoPosicao = fotoPosicao;
-          cadastroUi.aviso = "Foto salva.";
-          render();
-        });
-      });
-    }).catch(function () {
-      cadastroUi.aviso = "Não foi possível enviar a foto.";
-      render();
-    });
-  }
-
-  function enviarPendentes() {
-    if (!supabase || !editorAtivo || !navigator.onLine) return Promise.resolve();
-    var itens = F.pendentes(armazenamento());
-    var cadeia = Promise.resolve();
-    itens.forEach(function (item) {
-      cadeia = cadeia.then(function () {
-        var tipo = V.tipoBanco(item.tipo);
-        var existente = item.substituir ? eventoExistente(item.animalId, tipo, item.data) : null;
-        if (!existente && item.existenteId) existente = { id: item.existenteId };
-        var linha = linhaEvento(item, existente);
-        return gravarLancamento(linha, item.substituir ? item.existenteId : "").then(function () {
-          aplicarNoCaderno(item, linha);
-          F.retirar(armazenamento(), item.id);
-        });
-      });
-    });
-    return cadeia.then(function () {
-      if (caderno && rota().tipo !== "lancar") render();
-    }).catch(function () {});
-  }
-
-  function iniciar(dados) {
-    caderno = dados;
-    window.addEventListener("hashchange", function () {
-      trocarVista();
-    });
-    document.addEventListener("keydown", function (evento) {
-      if (evento.key !== "Escape") return;
-      var atual = rota();
-      if (atual.tipo === "animal") {
-        var animal = (caderno.animais || []).filter(function (item) { return item.id === atual.id; })[0];
-        location.hash = animal ? animal.grupo : "visao";
-      }
-    });
-    document.addEventListener("click", function (evento) {
-      var alvo = evento.target.closest ? evento.target : null;
-      if (alvo && alvo.closest && (alvo.closest("[data-lancar-animal]") || alvo.closest("[data-lancar-tipo]") || alvo.closest("[data-salvar]") || alvo.closest("[data-substituir]"))) {
-        lerCamposLancamento();
-      }
-      var animalBtn = alvo && alvo.closest ? alvo.closest("[data-lancar-animal]") : null;
-      if (animalBtn) {
-        lancamentoUi.animalId = animalBtn.getAttribute("data-lancar-animal");
-        lancamentoUi.aviso = "";
-        lancamentoUi.duplicado = null;
-        render();
-        return;
-      }
-      var tipoBtn = alvo && alvo.closest ? alvo.closest("[data-lancar-tipo]") : null;
-      if (tipoBtn) {
-        lancamentoUi.tipo = tipoBtn.getAttribute("data-lancar-tipo");
-        lancamentoUi.aviso = "";
-        lancamentoUi.duplicado = null;
-        render();
-        return;
-      }
-      if (alvo && alvo.closest && alvo.closest("[data-salvar]")) {
-        salvarLancamento(false);
-        return;
-      }
-      if (alvo && alvo.closest && alvo.closest("[data-substituir]")) {
-        salvarLancamento(true);
-        return;
-      }
-      if (alvo && alvo.closest && alvo.closest("[data-cancelar-duplicado]")) {
-        lancamentoUi.duplicado = null;
-        render();
-        return;
-      }
-      if (alvo && alvo.closest && alvo.closest("[data-entrar]")) {
-        entrarAberto = !entrarAberto;
-        entrarAviso = "";
-        render();
-        return;
-      }
-      if (alvo && alvo.closest && alvo.closest("[data-sair]")) {
-        if (supabase) Api.sair(supabase);
-        return;
-      }
-      if (alvo && alvo.closest && alvo.closest("[data-pedir-excluir]")) {
-        cadastroUi.confirmar = true;
-        render();
-        return;
-      }
-      if (alvo && alvo.closest && alvo.closest("[data-cancelar-excluir]")) {
-        cadastroUi.confirmar = false;
-        render();
-        return;
-      }
-      if (alvo && alvo.closest && alvo.closest("[data-confirmar-excluir]")) {
-        excluirAnimalAtual();
-        return;
-      }
-      if (alvo && alvo.closest && alvo.closest("[data-enviar-foto]")) {
-        enviarFotoAtual();
-        return;
-      }
-      var pdfBotao = evento.target.closest ? evento.target.closest("[data-baixar-pdf]") : null;
-      if (pdfBotao) {
-        evento.preventDefault();
-        var idPdf = pdfBotao.getAttribute("data-baixar-pdf");
-        var animalPdf = (caderno.animais || []).filter(function (item) { return item.id === idPdf; })[0];
-        if (animalPdf) gerarPdfDoAnimal(animalPdf, pdfBotao);
-        return;
-      }
-      var botao = evento.target.closest ? evento.target.closest("[data-leite]") : null;
-      if (!botao) return;
-      evento.preventDefault();
-      modoLeite = botao.getAttribute("data-leite") || "ultima";
-      var cartao = document.getElementById("cartao-leite");
-      if (cartao) {
-        cartao.outerHTML = htmlCartaoLeite();
-        var novo = document.getElementById("cartao-leite");
-        if (novo) novo.classList.add("revelar", "visivel");
-      }
-    });
-    document.addEventListener("submit", function (evento) {
-      var formAnimal = evento.target && evento.target.closest ? evento.target.closest("[data-form-animal]") : null;
-      if (formAnimal) {
-        evento.preventDefault();
-        salvarAnimalForm(formAnimal);
-        return;
-      }
-      var form = evento.target && evento.target.closest ? evento.target.closest("[data-form-entrar]") : null;
-      if (!form) return;
-      evento.preventDefault();
-      var campo = form.querySelector("input");
-      var email = campo ? campo.value.trim() : "";
-      if (!email || !supabase) {
-        entrarAviso = "Não foi possível enviar o link agora.";
-        render();
-        return;
-      }
-      entrarAviso = "Enviando…";
-      render();
-      Api.enviarLink(supabase, email, location.origin + location.pathname).then(function () {
-        entrarAviso = "Link enviado. Abra o e-mail neste aparelho.";
-        render();
-      }).catch(function () {
-        entrarAviso = "Não foi possível enviar o link.";
-        render();
-      });
-    });
-    window.addEventListener("online", function () { enviarPendentes(); });
+    doc.save("ficha-" + animal.id + ".pdf");
+  }).catch(function () {
+    aviso = "Não foi possível gerar o PDF.";
     render();
-    atualizarRelogio();
-    window.setInterval(atualizarRelogio, 1000);
-    if (editorAtivo) enviarPendentes();
-  }
+  });
+}
 
-  function abrirCaderno() {
-    var cfg = window.CADERNO_CONFIG || {};
-    var pronto = Promise.resolve();
-    if (cfg.SUPABASE_URL && cfg.ANON_KEY) {
-      try {
-        supabase = Api.criarCliente(cfg.SUPABASE_URL, cfg.ANON_KEY);
-      } catch (erro) {
-        supabase = null;
+function gerarPdfRelatorio() {
+  var rel = linhasRelatorio();
+  carregarScript("js/vendor/jspdf.umd.min.js").then(function (lib) {
+    var doc = new lib.jsPDF({ unit: "pt", format: "a4" });
+    doc.setFontSize(14);
+    doc.text(rel.titulo, 40, 48);
+    doc.setFontSize(9);
+    var y = 72;
+    rel.linhas.forEach(function (linha) {
+      if (y > 780) {
+        doc.addPage();
+        y = 48;
       }
-    }
-    if (!supabase) {
-      pronto = Api.carregarJson(window.CadernoAdaptador);
-    } else {
-      pronto = supabase.auth.getSession().catch(function () {
-        return { data: {} };
-      }).then(function (resultado) {
-        sessao = resultado.data && resultado.data.session ? resultado.data.session : null;
-        return Api.carregarCaderno(supabase, window.CadernoAdaptador);
-      }).then(function (dados) {
-        if (!sessao) return dados;
-        return Api.souEditor(supabase).then(function (sim) {
-          editorAtivo = sim;
-          return dados;
-        });
-      });
-      supabase.auth.onAuthStateChange(function (_evento, nova) {
-        sessao = nova;
-        if (!sessao) {
-          editorAtivo = false;
-          entrarAberto = false;
-          if (caderno) render();
-          return;
-        }
-        Api.souEditor(supabase).then(function (sim) {
-          editorAtivo = sim;
-          if (caderno) render();
-          if (sim) enviarPendentes();
-        });
-      });
-    }
-    pronto.then(iniciar).catch(function () {
-      app.classList.remove("carregando");
-      app.innerHTML =
-        '<p class="erro-carga">Não foi possível abrir <code>data/animais.json</code>. ' +
-        "Na pasta do site, use um servidor local, por exemplo <code>python3 -m http.server</code>.</p>";
+      doc.text(linha.join("  ·  ").slice(0, 140), 40, y);
+      y += 14;
     });
-  }
+    if (!rel.linhas.length) doc.text("em aberto", 40, y);
+    doc.save(rel.titulo.toLowerCase() + ".pdf");
+  }).catch(function () {
+    aviso = "Não foi possível gerar o PDF.";
+    render();
+  });
+}
 
-  abrirCaderno();
+async function aoEnviar(form) {
+  var nome = form.getAttribute("data-form");
+  var dados = new FormData(form);
+  aviso = "";
+  try {
+    if (nome === "entrar") {
+      await Api.enviarLink(supabase, String(dados.get("email") || "").trim(), location.origin + location.pathname);
+      aviso = "Link enviado. Abra o e-mail neste aparelho.";
+      render();
+      return;
+    }
+    if (!podeLancar() && nome !== "fazenda" && nome !== "membro" && nome !== "preferencia") return;
+    if (nome === "peso" || nome === "leite") {
+      var entrada = {
+        animalId: form.getAttribute("data-id"),
+        tipo: nome === "peso" ? "peso" : "leite",
+        data: String(dados.get("data") || ""),
+        kg: String(dados.get("kg") || ""),
+      };
+      var resultado = V.validarLancamento(entrada, eventos(), F.pendentes(localStorage));
+      if (!resultado.ok) throw new Error(resultado.mensagens.join(" "));
+      var linha = linhaEvento({
+        animalId: entrada.animalId,
+        tipoBanco: resultado.tipoBanco,
+        data: entrada.data,
+        kg: resultado.kg,
+        mes: nome === "leite" ? mesDoLeite(entrada.animalId) : 1,
+        id: resultado.duplicado ? resultado.duplicado.id : "",
+      });
+      await gravarLinha(linha);
+      aplicarLocal(linha);
+      ui.pesoId = "";
+      aviso = "Salvo.";
+    } else if (nome === "animal" || form.hasAttribute("data-form-animal")) {
+      var lido = window.CadernoCadastro.lerFormulario(form);
+      if (!lido.nome) throw new Error("Informe o nome.");
+      var novo = form.getAttribute("data-novo") === "1";
+      await Api.salvarAnimal(supabase, lido, novo);
+      aviso = "Animal salvo.";
+      location.hash = "#animal/" + lido.id;
+      await recarregar();
+    } else if (nome === "foto") {
+      var arquivo = dados.get("arquivo");
+      if (!arquivo || !arquivo.size) throw new Error("Escolha a foto.");
+      var blob = await Foto.arquivoParaWebp(arquivo, dados.get("posicao"));
+      var caminho = Api.caminhoFoto(orgId, form.getAttribute("data-id"));
+      await Api.enviarFoto(supabase, caminho, blob);
+      await Api.salvarAnimal(supabase, {
+        id: form.getAttribute("data-id"),
+        foto: caminho,
+        fotoPosicao: Foto.posicaoCss(dados.get("posicao")),
+      }, false);
+      aviso = "Foto enviada.";
+      await recarregar();
+    } else if (nome === "repro") {
+      await salvarRepro(form, dados);
+    } else if (nome === "obs") {
+      var idObs = form.getAttribute("data-id");
+      var texto = String(dados.get("texto") || "").trim();
+      var obs = linhaEvento({
+        animalId: idObs,
+        tipoBanco: "observacao",
+        data: isoHoje(new Date()),
+        rotulo: "Nota " + isoHoje(new Date()),
+        anotacao: texto,
+      });
+      await gravarLinha(obs);
+      aplicarLocal(obs);
+      aviso = "Observação salva.";
+    } else if (nome === "touro") {
+      var idTouro = String(dados.get("id") || "").trim() || window.CadernoCadastro.idDeNome(String(dados.get("nome") || ""));
+      await Api.salvarTouro(supabase, {
+        id: idTouro,
+        nome: String(dados.get("nome") || "").trim(),
+        raca: String(dados.get("raca") || ""),
+        registro: String(dados.get("registro") || ""),
+        central: String(dados.get("central") || ""),
+      });
+      aviso = "Touro salvo.";
+      await recarregar();
+    } else if (nome === "fazenda") {
+      if (!podeMarca()) return;
+      var responsavel = String(dados.get("responsavel") || "").trim();
+      await Api.salvarFazenda(supabase, {
+        nome: String(dados.get("nome") || "").trim(),
+        local: String(dados.get("local") || "").trim(),
+        responsaveis: responsavel ? [responsavel] : [],
+        contato: String(dados.get("contato") || "").trim(),
+      });
+      if (orgId) {
+        await Api.salvarOrganizacao(supabase, orgId, {
+          name: String(dados.get("nome") || "").trim(),
+          address: String(dados.get("local") || "").trim(),
+        });
+      }
+      aviso = "Propriedade salva.";
+      await recarregar();
+    } else if (nome === "membro") {
+      if (!podeMarca()) return;
+      await Api.salvarMembro(supabase, {
+        user_id: String(dados.get("user_id") || "").trim(),
+        role: String(dados.get("role") || "viewer"),
+      });
+      aviso = "Membro salvo.";
+      await recarregar();
+    } else if (nome === "preferencia") {
+      if (!podeMarca() || !orgId) return;
+      var settings = Object.assign({}, (organizacao && organizacao.settings) || {}, { fuso: String(dados.get("fuso") || "").trim() });
+      await Api.salvarOrganizacao(supabase, orgId, { settings: settings });
+      aviso = "Preferência salva.";
+      await recarregar();
+    }
+  } catch (falha) {
+    if (nome === "peso" || nome === "leite") {
+      F.enfileirar(localStorage, {
+        animalId: form.getAttribute("data-id"),
+        tipo: nome === "peso" ? "peso" : "leite",
+        data: String(dados.get("data") || ""),
+        kg: String(dados.get("kg") || ""),
+      });
+      aviso = "Guardado neste aparelho. Será enviado quando a conexão voltar.";
+    } else {
+      aviso = falha && falha.message ? falha.message : "Não foi possível salvar.";
+    }
+  }
+  render();
+}
+
+async function salvarRepro(form, dados) {
+  var animalId = form.getAttribute("data-id") || String(dados.get("animal") || "");
+  var tipo = String(dados.get("tipo") || "");
+  var data = String(dados.get("data") || "");
+  var touro = String(dados.get("touro") || "").trim();
+  var anotacao = String(dados.get("anotacao") || "").trim();
+  var entrada = { animalId: animalId, tipo: tipo === "servico" || tipo === "diagnostico" ? "cio" : tipo, data: data, kg: "" };
+  if (tipo === "diagnostico") {
+    var diag = linhaEvento({
+      animalId: animalId,
+      tipoBanco: "observacao",
+      data: data,
+      rotulo: "Diagnóstico " + data,
+      anotacao: anotacao || touro,
+    });
+    await gravarLinha(diag);
+    aplicarLocal(diag);
+    aviso = "Diagnóstico salvo.";
+    return;
+  }
+  if (tipo !== "servico") {
+    var checado = V.validarLancamento({ animalId: animalId, tipo: tipo, data: data, kg: "", touro: touro }, eventos(), []);
+    if (!checado.ok) throw new Error(checado.mensagens.join(" "));
+  }
+  var linha = linhaEvento({
+    animalId: animalId,
+    tipoBanco: tipo === "servico" ? "ia" : tipo,
+    data: data,
+    touro: touro,
+    anotacao: anotacao,
+    subtipo: tipo === "servico" ? "servico" : null,
+    rotulo: tipo === "servico" ? "Serviço" : tipo === "ia" ? "IA" : tipo === "cio" ? "Cio" : "Parto",
+  });
+  await gravarLinha(linha);
+  aplicarLocal(linha);
+  aviso = "Reprodução salva.";
+}
+
+document.addEventListener("submit", function (evento) {
+  var form = evento.target;
+  if (!(form instanceof HTMLFormElement)) return;
+  if (form.hasAttribute("data-form") || form.hasAttribute("data-form-animal") || form.hasAttribute("data-form-entrar")) {
+    evento.preventDefault();
+    if (form.hasAttribute("data-form-animal")) form.setAttribute("data-form", "animal");
+    if (form.hasAttribute("data-form-entrar")) form.setAttribute("data-form", "entrar");
+    aoEnviar(form);
+  }
+});
+
+document.addEventListener("click", function (evento) {
+  var botao = evento.target.closest("[data-acao], [data-sair], [data-salvar], [data-confirmar-excluir]");
+  if (!botao) return;
+  if (botao.hasAttribute("data-confirmar-excluir")) {
+    var formExc = document.querySelector("[data-form-animal]");
+    var idExc = formExc ? formExc.getAttribute("data-id") : "";
+    if (idExc && podeLancar()) {
+      Api.excluirAnimal(supabase, idExc).then(function () {
+        location.hash = "#rebanho";
+        return recarregar();
+      }).then(render).catch(function (falha) {
+        aviso = falha.message || "Não foi possível excluir.";
+        render();
+      });
+    }
+    return;
+  }
+  if (botao.hasAttribute("data-sair")) {
+    Api.sair(supabase).then(function () {
+      sessao = null;
+      caderno = null;
+      location.hash = "#painel";
+      render();
+    });
+    return;
+  }
+  if (botao.hasAttribute("data-salvar")) {
+    var secao = botao.closest("[data-testid='lancamento']");
+    if (!secao) return;
+    var animalBtn = secao.querySelector("[data-lancar-animal][aria-pressed='true']");
+    var tipoBtn = secao.querySelector("[data-lancar-tipo][aria-pressed='true']");
+    var entrada = {
+      animalId: animalBtn ? animalBtn.getAttribute("data-lancar-animal") : "",
+      tipo: tipoBtn ? tipoBtn.getAttribute("data-lancar-tipo") : "",
+      data: (secao.querySelector("[data-lancar-data]") || {}).value || "",
+      kg: (secao.querySelector("[data-lancar-kg]") || {}).value || "",
+      touro: (secao.querySelector("[data-lancar-touro]") || {}).value || "",
+    };
+    var resultado = V.validarLancamento(entrada, eventos(), F.pendentes(localStorage));
+    if (!resultado.ok) {
+      aviso = resultado.mensagens.join(" ");
+      render();
+      return;
+    }
+    var linha = linhaEvento({
+      animalId: entrada.animalId,
+      tipoBanco: resultado.tipoBanco,
+      data: entrada.data,
+      kg: resultado.kg,
+      touro: entrada.touro,
+      mes: resultado.tipoBanco === "pesagem_leite" ? mesDoLeite(entrada.animalId) : 1,
+      rotulo: entrada.tipo,
+    });
+    gravarLinha(linha).then(function () {
+      aplicarLocal(linha);
+      aviso = "Lançamento salvo.";
+      render();
+    }).catch(function () {
+      F.enfileirar(localStorage, entrada);
+      aviso = "Guardado neste aparelho.";
+      render();
+    });
+    return;
+  }
+  var acao = botao.getAttribute("data-acao");
+  if (acao === "menu") menuAberto = !menuAberto;
+  if (acao === "avisos") location.hash = "#calendario";
+  if (acao === "editar-peso") ui.pesoId = botao.getAttribute("data-id");
+  if (acao === "pagina") ui.pagina += Number(botao.getAttribute("data-delta") || 0);
+  if (acao === "cal") {
+    var base = new Date((ui.cursor || isoHoje(new Date())) + "T12:00:00");
+    var passo = ui.calModo === "dia" ? 1 : ui.calModo === "semana" ? 7 : 30;
+    base.setDate(base.getDate() + passo * Number(botao.getAttribute("data-delta") || 1));
+    ui.cursor = isoHoje(base);
+  }
+  if (acao === "cal-modo") ui.calModo = botao.getAttribute("data-modo");
+  if (acao === "cal-dia") {
+    ui.cursor = botao.getAttribute("data-dia");
+    ui.calModo = "dia";
+  }
+  if (acao === "cancelar-excluir") ui.confirmar = "";
+  if (acao === "excluir" && podeLancar()) {
+    Api.excluirAnimal(supabase, botao.getAttribute("data-id")).then(function () {
+      ui.confirmar = "";
+      location.hash = "#rebanho";
+      return recarregar();
+    }).then(render).catch(function (falha) {
+      aviso = falha.message || "Não foi possível excluir.";
+      render();
+    });
+    return;
+  }
+  if (acao === "remover-membro" && podeMarca()) {
+    Api.excluirMembro(supabase, botao.getAttribute("data-id")).then(recarregar).then(function () {
+      aviso = "Membro removido.";
+      render();
+    }).catch(function (falha) {
+      aviso = falha.message || "Não foi possível remover.";
+      render();
+    });
+    return;
+  }
+  if (acao === "pdf") {
+    var animal = acharAnimal(botao.getAttribute("data-id"));
+    if (animal) gerarPdfAnimal(animal);
+    return;
+  }
+  if (acao === "csv") exportarCsv();
+  if (acao === "pdf-relatorio") gerarPdfRelatorio();
+  if (acao !== "excluir" && acao !== "remover-membro") render();
+});
+
+document.addEventListener("change", function (evento) {
+  var alvo = evento.target;
+  if (alvo.type === "file" || alvo.type === "range") return;
+  if (alvo.hasAttribute("data-busca")) return;
+  if (alvo.hasAttribute("data-grupo")) {
+    ui.grupo = alvo.value;
+    ui.pagina = 1;
+  }
+  if (alvo.hasAttribute("data-ordem")) ui.ordem = alvo.value;
+  if (alvo.hasAttribute("data-periodo")) ui[alvo.getAttribute("data-periodo")] = alvo.value;
+  if (alvo.hasAttribute("data-relatorio")) ui.relatorio = alvo.value;
+  if (alvo.hasAttribute("data-animal-rel") || alvo.hasAttribute("data-arvore")) ui.animalRel = alvo.value;
+  if (alvo.hasAttribute("data-comparar")) ui.comparar[alvo.getAttribute("data-comparar")] = alvo.checked;
+  if (alvo.hasAttribute("data-lancar-animal") || alvo.hasAttribute("data-lancar-tipo")) return;
+  render();
+});
+
+document.addEventListener("input", function (evento) {
+  if (evento.target.hasAttribute("data-busca")) {
+    ui.busca = evento.target.value;
+    var pos = evento.target.selectionStart;
+    if (lerRota().nome !== "rebanho") location.hash = "#rebanho";
+    else render();
+    var campo = document.querySelector("[data-busca]");
+    if (campo) {
+      campo.focus();
+      campo.selectionStart = campo.selectionEnd = pos;
+    }
+  }
+});
+
+document.addEventListener("click", function (evento) {
+  var animal = evento.target.closest("[data-lancar-animal]");
+  var tipo = evento.target.closest("[data-lancar-tipo]");
+  if (!animal && !tipo) return;
+  var grupo = (animal || tipo).parentElement.querySelectorAll("button");
+  grupo.forEach(function (botao) { botao.setAttribute("aria-pressed", "false"); botao.classList.remove("ativo"); });
+  (animal || tipo).setAttribute("aria-pressed", "true");
+  (animal || tipo).classList.add("ativo");
+});
+
+window.addEventListener("hashchange", render);
+window.addEventListener("online", function () { online = true; render(); });
+window.addEventListener("offline", function () { online = false; render(); });
+
+async function iniciar() {
+  var config = window.CADERNO_CONFIG || {};
+  if (!config.SUPABASE_URL || !config.ANON_KEY) {
+    erro = "Falta a configuração do caderno.";
+    render();
+    return;
+  }
+  supabase = Api.criarCliente(config.SUPABASE_URL, config.ANON_KEY);
+  var atual = await supabase.auth.getSession();
+  sessao = atual.data.session;
+  supabase.auth.onAuthStateChange(function (_evento, nova) {
+    sessao = nova;
+    if (nova) recarregar().then(render).catch(function (falha) {
+      erro = falha.message || "Não foi possível ler o caderno.";
+      render();
+    });
+    else render();
+  });
+  if (!sessao) {
+    render();
+    return;
+  }
+  try {
+    await recarregar();
+  } catch (falha) {
+    erro = falha.message || "Não foi possível ler o caderno.";
+  }
+  render();
+}
+
+var pedirExcluir = document;
+pedirExcluir.addEventListener("click", function (evento) {
+  var botao = evento.target.closest("[data-pedir-excluir]");
+  if (!botao) return;
+  var form = document.querySelector("[data-form-animal]");
+  ui.confirmar = form ? form.getAttribute("data-id") : "";
+  render();
+});
+
+iniciar();
