@@ -69,6 +69,15 @@ export async function enviarLink(cliente, email, redirect) {
   if (resultado.error) throw resultado.error;
 }
 
+export async function entrarComSenha(cliente, email, senha) {
+  var resultado = await cliente.auth.signInWithPassword({
+    email: email,
+    password: senha,
+  });
+  if (resultado.error) throw resultado.error;
+  return resultado.data;
+}
+
 export async function sair(cliente) {
   await cliente.auth.signOut();
 }
