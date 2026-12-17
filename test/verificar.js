@@ -3,11 +3,11 @@ const path = require("path");
 const calc = require("../js/calculos.js");
 
 const raiz = path.join(__dirname, "..");
-const dados = JSON.parse(fs.readFileSync(path.join(raiz, "data/animais.json"), "utf8"));
+const dados = JSON.parse(fs.readFileSync(path.join(raiz, "test/fixtures/animais.json"), "utf8"));
 const html = fs.readFileSync(path.join(raiz, "index.html"), "utf8");
 const app = fs.readFileSync(path.join(raiz, "js/app.js"), "utf8");
 const css = fs.readFileSync(path.join(raiz, "css/estilos.css"), "utf8");
-const jsonBruto = fs.readFileSync(path.join(raiz, "data/animais.json"), "utf8");
+const jsonBruto = fs.readFileSync(path.join(raiz, "test/fixtures/animais.json"), "utf8");
 
 let ok = 0;
 let falhas = 0;
@@ -307,20 +307,18 @@ assert(porId.boi.leite === null && porId.bezerro.leite === null, "jovens sem lei
 assert(!/<(?:script|link)[^>]+(?:src|href)=["']\//.test(html), "HTML com caminhos relativos");
 assert(html.includes('href="css/estilos.css"'), "css relativo");
 assert(html.includes('src="js/app.js"'), "js relativo");
-assert(api.includes('fetch("data/animais.json"'), "json relativo");
+assert(!api.includes('fetch("data/animais.json"'), "o site não busca o json");
 assert(!/src=["']\//.test(app) && !/href=["']\//.test(css), "sem raiz absoluta no js/css");
 assert(html.includes('lang="pt-BR"'), "idioma");
 assert(html.includes('name="color-scheme" content="light"') && css.includes("color-scheme: light"), "só claro");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");
-assert(html.includes('id="splash"') && html.includes("Rebanho Santa Terezinha") && !html.includes("Clique para abrir"), "abertura automática");
-assert(app.includes("fecharSplash") && app.includes("setTimeout(fecharSplash, 1000)"), "abertura some em um segundo");
-assert(css.includes("pointer: coarse") && css.includes("fundo-pasto.jpg") && css.includes("pulso-splash"), "estilo da abertura");
-assert(css.includes("--dur-entrar") && css.includes("--ease-entrar") && css.includes("--revelar-deslocamento"), "tempos de animação");
+assert(html.includes("Rebanho Santa Terezinha") && html.includes('id="entrada"'), "entrada com a marca");
+assert(!html.includes('id="splash"'), "sem abertura antiga");
+assert(css.includes("pointer: coarse") && css.includes("fundo-pasto.jpg"), "entrada no pasto e toque largo");
 assert(css.includes("prefers-reduced-motion: reduce"), "reduced motion");
 assert(css.includes("@media (hover: hover)"), "hover só com ponteiro");
-assert(app.includes("IntersectionObserver"), "revelar com observer");
 assert(!css.includes("transition: box-shadow") && !css.includes("transition: border-color"), "sem transitar sombra ou borda");
-assert(app.includes("formula-leite") && api.includes("Dados podem estar desatualizados"), "aviso quando o banco falha");
+assert(app.includes("formula-leite") && !api.includes('fetch("data/animais.json"'), "leite visível e sem json público");
 assert(!app.includes("14hqpoQ9RzOnXZsyOqts3vtstP7asGeHsGT99L6MEMGE") && !api.includes("googleapis"), "sem a planilha no site");
 const telaLancamento = fs.readFileSync(path.join(raiz, "js/editor/lancamento.js"), "utf8");
 assert(app.includes("data-entrar") && app.includes("data-sair") && telaLancamento.includes('data-testid="lancamento"'), "entrar e lançar");
@@ -503,6 +501,24 @@ assert(duplicadoFila.duplicado && duplicadoFila.duplicado.origem === "fila", "du
 Fila.retirar(caixa, "a");
 assert(Fila.contar(caixa) === 1 && Fila.pendentes(caixa)[0].id === idFila, "fila tira o que já foi enviado");
 assert(schema.includes("to_jsonb(new) - 'updated_at'") && schema.includes("revoke all on function public.registrar_auditoria()"), "auditoria ignora atualização vazia");
+const Persistencia = require("../js/persistencia.js");
+assert(Persistencia.persistenciaUltimaPico(null).tipo === "aberto", "persistência sem lista");
+assert(Persistencia.persistenciaUltimaPico([]).tipo === "aberto", "persistência sem pesagem");
+assert(Persistencia.persistenciaUltimaPico([{ kgDia: 18, mes: 1 }]).tipo === "aberto", "persistência ignora pesagem sem data");
+assert(Persistencia.persistenciaUltimaPico([{ data: "2026-01-01", kgDia: 0 }]).tipo === "aberto", "persistência sem pico");
+const meio = Persistencia.persistenciaUltimaPico([
+  { data: "2026-03-01", kgDia: 20 },
+  { data: "2026-06-01", kgDia: 10 },
+]);
+assert(meio.tipo === "percentual" && meio.percentual === 50 && meio.texto === "50,0%", "persistência última/pico");
+const igual = Persistencia.persistenciaUltimaPico([
+  { data: "2026-03-01", kgDia: 16 },
+  { data: "2026-04-01", kgDia: 16 },
+]);
+assert(igual.percentual === 100 && igual.texto === "100,0%", "persistência 100% quando última = pico");
+const umDia = Persistencia.persistenciaUltimaPico([{ data: "2026-12-09", kgDia: 17 }]);
+assert(umDia.percentual === 100, "uma pesagem real é o próprio pico");
+assert(app.includes("Persistência (última/pico)"), "rótulo da persistência");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);
 process.exit(falhas ? 1 : 0);

@@ -5,21 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rebanho Santa Terezinha · Jacareí, SP</title>
   <meta name="description" content="Caderno do Rebanho Santa Terezinha, de Alexandre de Souza Martins, em Jacareí, SP.">
-  <meta name="theme-color" content="#efe8dc">
+  <meta name="theme-color" content="#1f3d32">
   <meta name="color-scheme" content="light">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
-  <div id="splash" class="splash" aria-hidden="true">
-    <p class="splash-titulo">Rebanho Santa Terezinha</p>
+  <div id="app">
+    <main class="login" id="entrada">
+      <section class="login-cartao">
+        <h1>Rebanho Santa Terezinha</h1>
+        <p>Jacareí, SP</p>
+        <p>Proprietário</p>
+        <p>Alexandre de Souza Martins</p>
+      </section>
+    </main>
   </div>
-  <div id="app" class="carregando">Carregando o caderno…</div>
   <noscript>
     <p>Este caderno precisa de JavaScript para mostrar os animais e calcular os dias até o parto.</p>
   </noscript>
   <script src="js/config.js"></script>
   <script src="js/calculos.js"></script>
+  <script src="js/persistencia.js"></script>
   <script src="js/adaptador.js"></script>
   <script src="js/editor/validacoes.js"></script>
   <script src="js/editor/fila.js"></script>

@@ -209,7 +209,7 @@ async function gravar(supabase, tabela, linhas) {
 async function executar(opcoes) {
   var raiz = opcoes.raiz;
   var seco = opcoes.dryRun;
-  var caderno = JSON.parse(fs.readFileSync(path.join(raiz, "data/animais.json"), "utf8"));
+  var caderno = JSON.parse(fs.readFileSync(path.join(raiz, "test/fixtures/animais.json"), "utf8"));
   var csv = opcoes.csv != null ? opcoes.csv : await lerPlanilha();
   var preparado = prepararCaderno(caderno, csv);
   var linhas = adaptador.cadernoParaLinhas(preparado);

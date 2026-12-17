@@ -1,6 +1,6 @@
 # Rebanho Santa Terezinha
 
-Caderno do rebanho de Alexandre de Souza Martins em Jacareí, SP. O site é uma página estática, em português, para mostrar vacas, novilhas e os outros animais a clientes e visitas. Não precisa de servidor: os arquivos abrem no GitHub Pages ou em qualquer hospedagem de arquivos.
+Caderno do rebanho de Alexandre de Souza Martins em Jacareí, SP. O site é uma página estática, em português, no GitHub Pages. A visita vê só a tela de entrada. O rebanho abre depois do link enviado ao e-mail, e cada um só alcança a organização em que é membro.
 
 Os números vêm só do cadastro. O que ainda não foi lançado fica em branco de propósito. A mãe só aparece quando o nome foi informado; os ancestrais dessas mães continuam como “não informado”.
 
@@ -16,7 +16,7 @@ Abra `http://127.0.0.1:8765/`. Abrir o `index.html` direto no navegador não car
 
 ## Onde editar
 
-Tudo que muda no dia a dia está em [`data/animais.json`](data/animais.json). Não é preciso mexer no HTML, no CSS ou no JavaScript para incluir um animal, corrigir um peso ou preencher a genealogia.
+O rebanho mora no Supabase. Animal, pesagem, reprodução, foto, membros e preferências são gravados pela tela, com o papel de quem entrou (`owner`, `admin`, `editor` ou `viewer`). O arquivo de teste ficou em `test/fixtures/animais.json`. O site não o busca, e o endereço antigo `data/animais.json` saiu do ar.
 
 O nome da fazenda e o contato também ficam nesse arquivo:
 
@@ -206,7 +206,7 @@ A URL e a chave anon, que é pública, ficam em `js/config.js` e podem ir no Git
 
 ## Passo 2: entrar e lançar
 
-O caderno passa a ler as views do Supabase. Se o banco não responder, abre o `data/animais.json` e avisa: “Dados podem estar desatualizados”. A planilha do Google não é mais consultada.
+O caderno lê as views do Supabase só com sessão. Se o banco não responder, a tela mostra o erro. Não há fallback no JSON. A planilha do Google não é consultada.
 
 No rodapé, **Entrar** pede o e-mail e manda um link mágico. **Sair** aparece depois do login. Só quem está na tabela `editores` vê **Lançar** e, na ficha, o histórico de mudanças: a data e que foi uma conta de editor, sem o nome de quem lançou.
 
@@ -220,7 +220,7 @@ A abertura some sozinha em um segundo. A visão geral mostra, com os cálculos d
 
 O caderno fica sempre claro, no computador e no telefone. O texto escuro sobre o cartão claro é para ler no sol.
 
-Sem login, o rodapé diz que é uma visita: dá para ver e baixar a ficha, e não dá para lançar. Depois do link no e-mail, se a conta estiver em `editores`, aparece a faixa **Modo edição**. Aí entram **Lançar**, **Novo animal**, **Editar**, a foto e **Excluir**.
+Sem login, a única página é a entrada, com o nome da propriedade, a frase, o proprietário mostrado (Alexandre de Souza Martins) e a foto de fundo. Depois do link, o papel vem de `organization_members`. Titular e administração alteram a marca e os membros. Edição lança animal, evento e foto. Leitura só consulta. O `organization_id` de cada gravação sai de `organizacao_ativa()` no banco.
 
 A foto é convertida neste aparelho para WebP, com no máximo 1200 pixels de largura e cerca de 150 KB, e vai para o espaço `fotos`. O controle de enquadramento guarda a posição na ficha. Excluir pede confirmação na própria página.
 
@@ -255,3 +255,18 @@ node scripts/migrar.js
 No Windows PowerShell, use `$env:SUPABASE_URL="..."` e `$env:SUPABASE_SERVICE_ROLE_KEY="..."` no lugar do `export`.
 
 O script sobe as fotos de `img/` para o espaço `fotos`, em WebP, com no máximo 1200 pixels de largura e cerca de 150 KB. Ele não apaga nem sobrescreve o que já está no banco. Se o banco já tem animais, o comando para sem enviar nada. Para inserir só o que falta, use `node scripts/migrar.js --completar`. Isso recria o que foi excluído pelo app e ainda está no JSON ou na planilha.
+
+## Publicar esta versão
+
+Já estão no banco: `etapa3_000_backup_tabelas`, `001`, `002`, `003` (gatilhos pausados no preenchimento e as 8 auditorias órfãs ligadas à organização, sem mexer em `quem`), `003b` e `006`. Organização `f967ca99-e6b9-41e9-98fa-f51b7cd6be0b`. Contagens desta etapa: 1 fazenda, 4 touros, 10 animais, 55 eventos, 1 editor, 288 auditorias, 14 fotos.
+
+No mesmo lançamento do site novo, nesta ordem:
+
+1. `supabase/migrations/003c_auditoria_organizacao.sql` — o gatilho passa a gravar `organization_id`. Preenche as linhas nulas. Registro que ainda existe copia a organização da linha. Registro apagado liga à única organização. `quem` não muda. Fazer isto antes de novos lançamentos, senão cada edição nasce com auditoria sem organização.
+2. `004_chaves_compostas.sql` — repete o preenchimento e só então torna `organization_id` obrigatório, com as chaves compostas.
+3. `005_rls.sql` — a permissão das tabelas passa a ser o papel na organização. As views ainda são lidas pelo anônimo.
+4. Copiar os 14 arquivos `animais/*.webp` para `organizations/f967ca99-e6b9-41e9-98fa-f51b7cd6be0b/animals/{id}/`, pela API de Storage, sem apagar os originais.
+5. Publicar este frontend no GitHub Pages.
+6. `090_corte_privado.sql` — só depois que o Pages estiver servindo esta versão. Tira a leitura anônima e fecha o bucket. Antes disso o site antigo fica em branco.
+
+Não aplicar `090` antes do passo 5. Não rodar de novo `000`, `001`, `002`, `003`, `003b` nem `006`.
