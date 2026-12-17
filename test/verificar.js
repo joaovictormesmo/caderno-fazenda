@@ -507,6 +507,18 @@ assert(css.includes(".barras") && css.includes(".barra-trilho") && css.includes(
 assert(css.includes(".grafico"), "curva continua com a classe grafico");
 assert(Hoje.htmlHoje(calc, [], diaHoje).includes("em aberto"), "hoje em aberto");
 assert(Rotas.rota("#animal/discreta/editar").tipo === "editar" && Rotas.rota("#novo").tipo === "novo", "rotas de edição");
+const linkConsulta = Rotas.lerLinkEntrada("?error_code=otp_expired", "");
+const linkHash = Rotas.lerLinkEntrada("", "#error=access_denied");
+const linkLimpo = Rotas.lerLinkEntrada("", "");
+const linkCalendario = Rotas.lerLinkEntrada("", "#calendario");
+const linkComRota = Rotas.lerLinkEntrada("?error_code=otp_expired", "#calendario");
+assert(linkConsulta.expirado && linkConsulta.hash === "", "erro na consulta");
+assert(linkHash.expirado && linkHash.hash === "", "erro no hash");
+assert(!linkLimpo.expirado, "sem erro de link");
+assert(!linkCalendario.expirado && linkCalendario.hash === "#calendario", "calendário não é erro");
+assert(linkComRota.expirado && linkComRota.hash === "#calendario", "rota real sobrevive ao link expirado");
+assert(app.includes("history.replaceState") && app.includes('role="alert"') && app.includes("Reenviar link"), "entrada limpa o link expirado");
+assert(app.includes('alvo.closest && alvo.closest("#entrada")'), "entrada continua sem redesenhar no envio");
 assert(Rotas.rota("#visao").grupo === "visao" && Rotas.rota("#lancar").tipo === "lancar", "rotas conhecidas");
 assert(Cadastro.idDeNome("Solução") === "solucao" && Cadastro.idDeNome("") === "", "identificador do nome");
 let fotoPasso = Foto.proximaTentativa(200 * 1024, 0.8, 1200);

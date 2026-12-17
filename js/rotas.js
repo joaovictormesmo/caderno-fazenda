@@ -27,5 +27,21 @@
     return { tipo: "lista", grupo: conhecida ? bruto : "vacas" };
   }
 
-  return { ABAS: ABAS, rota: rota };
+  function lerLinkEntrada(busca, hash) {
+    var consulta = new URLSearchParams(String(busca || "").replace(/^\?/, ""));
+    var fragmento = String(hash || "");
+    if (fragmento.charAt(0) === "#") fragmento = fragmento.slice(1);
+    var paramsFragmento = new URLSearchParams(fragmento);
+    var expirado = consulta.get("error_code") === "otp_expired"
+      || consulta.get("error") === "access_denied"
+      || paramsFragmento.get("error_code") === "otp_expired"
+      || paramsFragmento.get("error") === "access_denied";
+    var rota = "";
+    if (fragmento && fragmento.indexOf("=") === -1 && fragmento.indexOf("&") === -1) {
+      rota = "#" + fragmento;
+    }
+    return { expirado: expirado, hash: rota };
+  }
+
+  return { ABAS: ABAS, rota: rota, lerLinkEntrada: lerLinkEntrada };
 });

@@ -32,6 +32,7 @@ var membros = [];
 var auditoria = [];
 var erro = "";
 var aviso = "";
+var linkExpirado = false;
 var online = navigator.onLine;
 var menuAberto = false;
 var ui = {
@@ -238,10 +239,11 @@ function htmlLogin() {
     "<h1>" + esc(m.nome || "Caderno") + "</h1>" +
     '<p class="frase">' + esc(m.frase || "") + "</p>" +
     "<p>Proprietário</p><p class=\"dono\">" + esc(m.proprietario || "em aberto") + "</p>" +
+    (linkExpirado ? '<p role="alert">Este link de entrada expirou ou já foi usado. Peça um novo link abaixo.</p>' : "") +
     '<form data-form="entrar">' +
     '<label for="entrar-email">E-mail</label>' +
     '<input id="entrar-email" class="campo" type="email" name="email" autocomplete="email" required>' +
-    '<button class="botao" type="submit" data-entrar>Enviar link</button>' +
+    '<button class="botao" type="submit" data-entrar>' + (linkExpirado ? "Reenviar link" : "Enviar link") + "</button>" +
     (aviso ? '<p role="status">' + esc(aviso) + "</p>" : "") +
     "</form></section></main>";
 }
@@ -1482,6 +1484,11 @@ window.addEventListener("online", function () { online = true; render(); });
 window.addEventListener("offline", function () { online = false; render(); });
 
 async function iniciar() {
+  var entrada = window.CadernoRotas.lerLinkEntrada(location.search, location.hash);
+  if (entrada.expirado) {
+    linkExpirado = true;
+    history.replaceState(null, "", location.pathname + (entrada.hash || ""));
+  }
   var config = window.CADERNO_CONFIG || {};
   if (!config.SUPABASE_URL || !config.ANON_KEY) {
     erro = "Falta a configuração do caderno.";
