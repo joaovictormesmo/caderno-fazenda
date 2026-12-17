@@ -127,9 +127,12 @@ function pesagensReais(animal) {
   return lista.filter(function (item) { return item && item.data && Number(item.kgDia) > 0; });
 }
 
+function leituraPersistencia(animal) {
+  return P.textoExibido(animal && animal.leite && animal.leite.pesagens);
+}
+
 function textoPersistencia(animal) {
-  var item = P.persistenciaUltimaPico(animal && animal.leite && animal.leite.pesagens);
-  return item.tipo === "percentual" ? item.texto : "em aberto";
+  return leituraPersistencia(animal).texto;
 }
 
 function statusDe(animal) {
@@ -568,10 +571,12 @@ function htmlBlocoLeite(animal) {
     formula = '<p class="nota" data-testid="formula-leite">Média = soma das pesagens ÷ nº de pesagens = (' +
       esc(lista) + ") ÷ " + detalhe.n + " = " + esc(numeroPt(detalhe.media)) + " kg/dia</p>";
   }
-  return "<dl><dt>Última pesagem com data</dt><dd>" + esc(textoPersistencia(animal) === "em aberto" && !pesagensReais(animal).length ? "em aberto" : ultimaReal(animal)) + "</dd>" +
+  var leitura = leituraPersistencia(animal);
+  return "<dl><dt>Última pesagem com data</dt><dd>" + esc(leitura.tipo === "aberto" && !pesagensReais(animal).length ? "em aberto" : ultimaReal(animal)) + "</dd>" +
     "<dt>Pico com data</dt><dd>" + esc(picoReal(animal)) + "</dd>" +
-    "<dt>Persistência (última/pico)</dt><dd>" + esc(textoPersistencia(animal)) + "</dd>" +
-    "<dt>Média</dt><dd>" + (detalhe ? esc(numeroPt(detalhe.media) + " kg/dia") : "em aberto") + "</dd>" +
+    "<dt>Persistência (última/pico)</dt><dd>" + esc(leitura.texto) + "</dd></dl>" +
+    (leitura.nota ? '<p class="nota">' + esc(leitura.nota) + "</p>" : "") +
+    "<dl><dt>Média</dt><dd>" + (detalhe ? esc(numeroPt(detalhe.media) + " kg/dia") : "em aberto") + "</dd>" +
     "<dt>Produção acumulada estimada</dt><dd>" + (acum ? esc(numeroPt(acum.kg) + " kg, estimada") : "em aberto") + "</dd></dl>" +
     formula + '<p class="nota">Pesagem com data entra na persistência. Valor sem data permanece no histórico e não vira pico. A acumulada é estimada: média × dias em lactação.</p>' +
     linhaCurva(animal) + htmlPesagens(animal);

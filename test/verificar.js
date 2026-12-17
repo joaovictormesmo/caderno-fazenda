@@ -613,6 +613,10 @@ const igual = Persistencia.persistenciaUltimaPico([
 assert(igual.percentual === 100 && igual.texto === "100,0%", "persistência 100% quando última = pico");
 const umDia = Persistencia.persistenciaUltimaPico([{ data: "2026-12-09", kgDia: 17 }]);
 assert(umDia.percentual === 100, "uma pesagem real é o próprio pico");
+const umaNaTela = Persistencia.textoExibido([{ data: "2026-12-09", kgDia: 17 }]);
+assert(umaNaTela.texto === "em aberto" && umaNaTela.nota.indexOf("Falta outra pesagem") === 0, "uma pesagem não destaca 100%");
+assert(Persistencia.textoExibido([{ data: "2026-03-01", kgDia: 16 }, { data: "2026-04-01", kgDia: 16 }]).texto === "100,0%", "duas pesagens iguais mostram 100%");
+assert(Persistencia.textoExibido([]).texto === "em aberto" && Persistencia.textoExibido([]).nota === "", "sem pesagem continua em aberto");
 assert(app.includes("Persistência (última/pico)"), "rótulo da persistência");
 
 console.log(falhas ? `Falhas: ${falhas}. Ok: ${ok}.` : `Ok: ${ok}.`);

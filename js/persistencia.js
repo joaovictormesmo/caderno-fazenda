@@ -32,5 +32,28 @@
     };
   }
 
-  return { persistenciaUltimaPico: persistenciaUltimaPico };
+  function contarPesagensDatadas(pesagens) {
+    var n = 0;
+    (pesagens || []).forEach(function (item) {
+      if (!item || !item.data) return;
+      if (!(Number(item.kgDia) > 0)) return;
+      n += 1;
+    });
+    return n;
+  }
+
+  function textoExibido(pesagens) {
+    var item = persistenciaUltimaPico(pesagens);
+    var n = contarPesagensDatadas(pesagens);
+    if (item.tipo !== "percentual" || n < 2) {
+      return {
+        tipo: "aberto",
+        texto: "em aberto",
+        nota: n === 1 ? "Falta outra pesagem com data para comparar com o pico." : ""
+      };
+    }
+    return { tipo: "percentual", texto: item.texto, nota: "" };
+  }
+
+  return { persistenciaUltimaPico: persistenciaUltimaPico, textoExibido: textoExibido };
 });
