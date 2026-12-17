@@ -337,6 +337,7 @@ assert(css.includes("a.botao") && css.includes("text-decoration: none") && css.i
 assert(app.includes('class="botao" href="#lancar"') && app.includes('class="botao secundario" href="#novo"') && app.includes('class="botao secundario" href="#animal/'), "lançar, novo e editar são botões");
 const topo = app.slice(app.indexOf("function htmlTopo"), app.indexOf("function htmlMenu"));
 assert(topo.includes("data-busca") && topo.includes('data-acao="avisos"') && topo.includes('href="#lancar"') && topo.includes('class="menu-usuario"'), "cabeçalho com busca, avisos e lançar");
+assert(topo.includes('class="topo vidro"') && css.includes(".conexao {") && css.includes(".conexao.off { color: var(--alerta); background: var(--branco); }"), "cabeçalho fosco e chip opaco na conexão");
 assert(topo.indexOf("data-sair") > topo.indexOf("menu-usuario") && topo.includes("nomePapel(papel)"), "conta fica no menu da pessoa");
 const menuLateral = app.slice(app.indexOf("function icone"), app.indexOf("function cartaoNumero"));
 assert(menuLateral.includes('["Rebanho"') && menuLateral.includes('["Produção"') && menuLateral.includes('["Gestão"') && menuLateral.includes("<svg"), "menu com grupos e ícones");

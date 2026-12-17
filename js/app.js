@@ -264,7 +264,7 @@ function htmlTopo(rota) {
   var avisos = proximos(14);
   var nAvisos = avisos.partos.length + avisos.secagens.length + avisos.retornos.length;
   var email = sessao && sessao.user ? sessao.user.email : "";
-  return '<header class="topo">' +
+  return '<header class="topo vidro">' +
     '<button type="button" class="botao secundario menu-botao" data-acao="menu" aria-expanded="' + (menuAberto ? "true" : "false") + '" aria-controls="menu-lateral">Menu</button>' +
     "<h1>" + esc(nome) + "</h1>" +
     '<input class="campo busca" type="search" placeholder="Buscar animal" value="' + esc(ui.busca) + '" data-busca aria-label="Buscar animal">' +
