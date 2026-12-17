@@ -243,6 +243,12 @@ function lerRota() {
   return { nome: ok ? bruto : "painel" };
 }
 
+function emailDeUsuario(usuario) {
+  var texto = String(usuario || "").trim();
+  if (texto.indexOf("@") >= 0) return texto;
+  return texto.toLowerCase() + "@caderno-fazenda.local";
+}
+
 function htmlLogin() {
   var m = marca();
   return '<main class="login" id="entrada" data-testid="entrada">' +
@@ -250,11 +256,13 @@ function htmlLogin() {
     "<h1>" + esc(m.nome || "Caderno") + "</h1>" +
     '<p class="frase">' + esc(m.frase || "") + "</p>" +
     "<p>Proprietário</p><p class=\"dono\">" + esc(m.proprietario || "em aberto") + "</p>" +
-    (linkExpirado ? '<p role="alert">Este link de entrada expirou ou já foi usado. Peça um novo link abaixo.</p>' : "") +
+    (linkExpirado ? '<p role="alert">Este link de entrada expirou ou já foi usado. Entre com usuário e senha.</p>' : "") +
     '<form data-form="entrar">' +
-    '<label for="entrar-email">E-mail</label>' +
-    '<input id="entrar-email" class="campo" type="email" name="email" autocomplete="email" required>' +
-    '<button class="botao" type="submit" data-entrar>' + (linkExpirado ? "Reenviar link" : "Enviar link") + "</button>" +
+    '<label for="entrar-usuario">Usuário</label>' +
+    '<input id="entrar-usuario" class="campo" name="usuario" autocomplete="username" placeholder="administrador" required>' +
+    '<label for="entrar-senha">Senha</label>' +
+    '<input id="entrar-senha" class="campo" type="password" name="senha" autocomplete="current-password" required>' +
+    '<button class="botao" type="submit" data-entrar>Entrar</button>' +
     (aviso ? '<p role="status">' + esc(aviso) + "</p>" : "") +
     "</form></section></main>";
 }
@@ -1225,9 +1233,12 @@ async function aoEnviar(form) {
   aviso = "";
   try {
     if (nome === "entrar") {
-      await Api.enviarLink(supabase, String(dados.get("email") || "").trim(), location.origin + location.pathname);
-      aviso = "Link enviado. Abra o e-mail neste aparelho.";
-      render();
+      try {
+        await Api.entrarComSenha(supabase, emailDeUsuario(dados.get("usuario")), String(dados.get("senha") || ""));
+      } catch (falhaEntrada) {
+        aviso = "Usuário ou senha incorretos.";
+        render();
+      }
       return;
     }
     if (!podeLancar() && nome !== "fazenda" && nome !== "membro" && nome !== "preferencia") return;
@@ -1511,7 +1522,7 @@ document.addEventListener("click", function (evento) {
 document.addEventListener("change", function (evento) {
   var alvo = evento.target;
   if (alvo.type === "file" || alvo.type === "range") return;
-  // A tela de entrada perde o foco antes do envio. Redesenhar aqui apaga o formulário e o navegador cancela o link.
+  // A tela de entrada perde o foco antes do envio. Redesenhar aqui apaga o formulário e o navegador cancela a entrada.
   if (alvo.closest && alvo.closest("#entrada")) return;
   if (alvo.hasAttribute("data-busca")) return;
   if (alvo.hasAttribute("data-grupo")) {
