@@ -45,6 +45,8 @@
   --vidro-borda: rgb(255 255 255 / .5);
   --vidro-blur: blur(14px) saturate(140%);
   --vidro-opaco: rgb(255 255 255 / .94);
+  --motion-hover: 150ms;
+  --motion-abrir: 220ms;
   font-family: "Outfit", "Segoe UI", sans-serif;
   font-size: var(--tipo-16);
 }
@@ -367,16 +369,31 @@ td:has(.foto-lista) { height: auto; }
     overflow-y: auto;
   }
 }
+@keyframes troca { from { opacity: 0; } to { opacity: 1; } }
+@keyframes surgir { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes surgir-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gaveta { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .cartao, .tabela-wrap tbody tr, .moldura .foto-quadro { transition: transform var(--motion-hover) ease-out; }
+  .miolo.troca { animation: troca var(--motion-hover) ease-out; }
+  .foto-ampliada, .dialogo, .duplicata { animation: surgir var(--motion-abrir) ease-out; }
+  .menu-usuario-painel { animation: surgir-fade var(--motion-abrir) ease-out; }
+}
+@media (max-width: 800px) and (prefers-reduced-motion: no-preference) {
+  .casca.menu-aberto .menu { animation: gaveta var(--motion-abrir) ease-out; }
+}
 @media (hover: hover) {
   .menu a:hover { background: var(--verde-2); color: white; }
   .botao:hover, a.botao:hover, button.toque:hover, .toque-salvar:hover { background: var(--verde-2); }
   .botao.secundario:hover, a.botao.secundario:hover, .toque-secundario:hover { background: var(--areia); }
   .botao.alerta:hover { background: #7e2424; }
+  .cartao:hover, .tabela-wrap tbody tr:hover { transform: translateY(-2px); box-shadow: var(--sombra-2); }
+  .moldura:hover .foto-quadro { transform: scale(1.03); }
 }
 @media (pointer: coarse) {
   .menu a, .botao, .campo { min-height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  * { scroll-behavior: auto; }
-  .vidro { transition: none; }
+  * { scroll-behavior: auto; animation: none; }
+  .vidro, .cartao, .tabela-wrap tbody tr, .moldura .foto-quadro { transition: none; }
 }

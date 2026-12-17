@@ -1028,9 +1028,12 @@ function render() {
     return;
   }
   var rota = lerRota();
+  var chaveRota = [rota.nome, rota.id || "", rota.aba || "", rota.novo ? "novo" : "", rota.lancar ? "lancar" : ""].join("/");
+  var troca = ui.rotaVista && ui.rotaVista !== chaveRota;
+  ui.rotaVista = chaveRota;
   raiz.innerHTML = '<div class="casca' + (menuAberto ? " menu-aberto" : "") + '">' +
     '<button type="button" class="vela" data-acao="menu" aria-label="Fechar menu"></button>' + htmlMenu(rota) + htmlTopo(rota) +
-    '<main class="miolo">' + (aviso ? '<p class="aviso-pagina" role="status">' + esc(aviso) + "</p>" : "") + pagina(rota) + "</main></div>" + htmlAmpliada();
+    '<main class="miolo' + (troca ? " troca" : "") + '">' + (aviso ? '<p class="aviso-pagina" role="status">' + esc(aviso) + "</p>" : "") + pagina(rota) + "</main></div>" + htmlAmpliada();
   resolverFotos();
   preencherAuditoria();
 }

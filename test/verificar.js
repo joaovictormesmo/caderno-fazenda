@@ -380,6 +380,8 @@ assert(css.includes("backdrop-filter: var(--vidro-blur)") && css.includes("-webk
 assert(css.includes("@supports not (backdrop-filter: blur(1px))") && css.includes("prefers-reduced-transparency: reduce"), "fallbacks do vidro");
 assert(/@media \(prefers-reduced-motion: no-preference\)[\s\S]*transition: background-color 160ms, backdrop-filter 160ms/.test(css), "transição de 160ms");
 assert(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transition:\s*none/.test(css), "vidro parado quando o movimento reduz");
+assert(css.includes("--motion-hover: 150ms") && css.includes("--motion-abrir: 220ms") && css.includes("transition: transform var(--motion-hover) ease-out") && css.includes("scale(0.97)") && css.includes("translateX(-16px)") && css.includes("scale(1.03)") && app.includes("rotaVista") && app.includes("miolo"), "motion só em transform e opacity");
+assert(/prefers-reduced-motion: reduce[\s\S]*animation: none/.test(css), "motion desliga com redução");
 assert(!css.slice(css.indexOf("\nform {"), css.indexOf("form label")).includes("vidro") && !css.slice(css.indexOf(".cartao {"), css.indexOf(".cartao h2")).includes("backdrop-filter") && !css.slice(css.indexOf("\ntable {"), css.indexOf("thead th")).includes("vidro"), "sem vidro em formulário, cartão ou tabela");
 assert(css.includes("@media (hover: hover)"), "hover só com ponteiro");
 assert(!css.includes("transition: box-shadow") && !css.includes("transition: border-color"), "sem transitar sombra ou borda");
