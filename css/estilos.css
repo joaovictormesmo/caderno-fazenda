@@ -104,7 +104,7 @@ form label {
   font-size: var(--tipo-16);
 }
 textarea.campo { min-height: 88px; }
-.botao, a.botao, button.toque, .toque-salvar {
+.botao, a.botao, button.toque, .toque-salvar, summary.botao {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -164,6 +164,23 @@ textarea.campo { min-height: 88px; }
   z-index: 2;
 }
 .topo h1 { font-size: var(--tipo-20); margin: 0; flex: 1; }
+.menu-usuario { position: relative; }
+.menu-usuario summary { list-style: none; }
+.menu-usuario summary::-webkit-details-marker { display: none; }
+.menu-usuario-painel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--espaco-8));
+  min-width: 220px;
+  background: var(--branco);
+  color: var(--tinta);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-cartao);
+  box-shadow: var(--sombra-2);
+  padding: var(--espaco-12);
+  z-index: 3;
+}
+.menu-usuario-painel p { margin: 0 0 var(--espaco-8); font-size: var(--tipo-14); }
 .topo .busca { max-width: 280px; }
 .miolo { padding: var(--espaco-16); }
 .menu-botao { display: none; }

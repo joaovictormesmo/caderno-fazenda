@@ -254,15 +254,19 @@ function htmlTopo(rota) {
   var nAvisos = avisos.partos.length + avisos.secagens.length + avisos.retornos.length;
   var email = sessao && sessao.user ? sessao.user.email : "";
   return '<header class="topo">' +
-    '<button type="button" class="botao secundario menu-botao" data-acao="menu">Menu</button>' +
+    '<button type="button" class="botao secundario menu-botao" data-acao="menu" aria-expanded="' + (menuAberto ? "true" : "false") + '" aria-controls="menu-lateral">Menu</button>' +
     "<h1>" + esc(nome) + "</h1>" +
-    '<input class="campo busca" type="search" placeholder="Buscar animal" value="' + esc(ui.busca) + '" data-busca>' +
+    '<input class="campo busca" type="search" placeholder="Buscar animal" value="' + esc(ui.busca) + '" data-busca aria-label="Buscar animal">' +
     '<button type="button" class="botao secundario" data-acao="avisos">Avisos (' + nAvisos + ")</button>" +
     '<span class="conexao' + (online ? "" : " off") + '">' + (online ? "Conectado" : "Sem conexão") + "</span>" +
-    "<span>" + esc(email) + " · " + esc(nomePapel(papel)) + "</span>" +
     (podeLancar() ? '<a class="botao" href="#lancar">Lançar</a><a class="botao secundario" href="#novo">Novo animal</a>' : "") +
+    '<details class="menu-usuario">' +
+    '<summary class="botao secundario">Conta</summary>' +
+    '<div class="menu-usuario-painel">' +
+    "<p>" + esc(email || "em aberto") + "</p>" +
+    "<p>" + esc(nomePapel(papel)) + "</p>" +
     '<button type="button" class="botao secundario" data-sair>Sair</button>' +
-    "</header>";
+    "</div></details></header>";
 }
 
 function htmlMenu(rota) {

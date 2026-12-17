@@ -335,6 +335,9 @@ assert(app.includes('class="num">Peso') && app.includes('class="num">Kg/dia') &&
 assert(app.includes('data-form="peso"') && app.includes("Peso (kg)"), "peso com rótulo acima do campo");
 assert(css.includes("a.botao") && css.includes("text-decoration: none") && css.includes(".botao:focus-visible") && css.includes(".botao:active") && css.includes(".botao:disabled") && css.includes(".botao.alerta"), "botões com foco, pressionado e desativado");
 assert(app.includes('class="botao" href="#lancar"') && app.includes('class="botao secundario" href="#novo"') && app.includes('class="botao secundario" href="#animal/'), "lançar, novo e editar são botões");
+const topo = app.slice(app.indexOf("function htmlTopo"), app.indexOf("function htmlMenu"));
+assert(topo.includes("data-busca") && topo.includes('data-acao="avisos"') && topo.includes('href="#lancar"') && topo.includes('class="menu-usuario"'), "cabeçalho com busca, avisos e lançar");
+assert(topo.indexOf("data-sair") > topo.indexOf("menu-usuario") && topo.includes("nomePapel(papel)"), "conta fica no menu da pessoa");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");
 assert(html.includes("Rebanho Santa Terezinha") && html.includes('id="entrada"'), "entrada com a marca");
 assert(!html.includes('id="splash"'), "sem abertura antiga");
