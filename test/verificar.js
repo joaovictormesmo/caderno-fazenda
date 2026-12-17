@@ -351,6 +351,8 @@ assert(/\.menu a\s*\{[^}]*min-height:\s*44px/.test(css) && /\.abas a\s*\{[^}]*mi
 assert(/\.login \{[^}]*overflow:\s*hidden/.test(css), "entrada sem rolagem lateral");
 assert(menuLateral.indexOf('["calendario"') > menuLateral.indexOf('["Produção"') && menuLateral.indexOf('["calendario"') < menuLateral.indexOf('["Gestão"'), "calendário fica em produção");
 assert(app.includes('aria-controls="menu-lateral"') && app.includes('class="vela"') && css.includes(".casca.menu-aberto .menu"), "gaveta no telefone");
+assert(/@media \(min-width: 801px\)[\s\S]*?\.menu \{[\s\S]*?position: sticky;[\s\S]*?height: 100dvh;[\s\S]*?align-self: start;[\s\S]*?overflow-y: auto;/.test(css), "menu fixo no desktop");
+assert(css.includes("body:has(.menu-aberto)") && app.includes("menuAberto = false") && app.includes('evento.key !== "Escape"'), "gaveta trava o fundo e fecha com Esc");
 const menuBase = css.slice(css.indexOf(".menu {"), css.indexOf(".marca-menu"));
 assert(menuBase.includes("background: var(--verde)") && menuBase.includes("backdrop-filter: none"), "menu de mesa continua verde");
 const gaveta = css.slice(css.indexOf("@media (max-width: 800px)"), css.indexOf("@media (hover: hover)"));

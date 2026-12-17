@@ -1658,9 +1658,16 @@ document.addEventListener("change", function (evento) {
 });
 
 document.addEventListener("keydown", function (evento) {
-  if (evento.key !== "Escape" || !ui.ampliar) return;
-  ui.ampliar = null;
-  render();
+  if (evento.key !== "Escape") return;
+  if (ui.ampliar) {
+    ui.ampliar = null;
+    render();
+    return;
+  }
+  if (menuAberto) {
+    menuAberto = false;
+    render();
+  }
 });
 
 window.addEventListener("hashchange", render);

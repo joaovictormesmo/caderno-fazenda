@@ -349,6 +349,7 @@ td:has(.foto-lista) { height: auto; }
   .menu a.ativo, .menu a:focus-visible { background: var(--verde-2); color: white; }
   .casca.menu-aberto .menu { display: flex; }
   .casca.menu-aberto .vela { display: block; position: fixed; inset: 0; z-index: 3; }
+  body:has(.menu-aberto) { overflow: hidden; }
   .menu-botao { display: inline-flex; }
   .ficha-topo { grid-template-columns: 1fr; }
   .foto-ficha { width: 100%; height: auto; aspect-ratio: 4 / 3; }
@@ -356,6 +357,15 @@ td:has(.foto-lista) { height: auto; }
   .barra-linha { font-size: 13px; grid-template-columns: minmax(5.5rem, 40%) minmax(0, 1fr) auto; }
   .topo { flex-wrap: wrap; }
   .topo .busca { max-width: none; flex: 1 1 100%; }
+}
+@media (min-width: 801px) {
+  .menu {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    align-self: start;
+    overflow-y: auto;
+  }
 }
 @media (hover: hover) {
   .menu a:hover { background: var(--verde-2); color: white; }
