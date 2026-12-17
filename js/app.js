@@ -453,7 +453,7 @@ function htmlAnimal(rota) {
   return '<article data-testid="detalhe">' +
     '<div class="acoes"><a href="#rebanho">Rebanho</a>' +
     '<button type="button" class="botao" data-acao="pdf" data-id="' + esc(animal.id) + '">Baixar PDF</button>' +
-    (podeLancar() ? '<a href="#animal/' + esc(animal.id) + '/cadastro">Editar</a>' : "") +
+    (podeLancar() ? '<a class="botao secundario" href="#animal/' + esc(animal.id) + '/cadastro">Editar</a>' : "") +
     "</div>" + htmlFotoAnimal(animal) + "<h2>" + esc(animal.nome) + "</h2>" +
     '<nav class="abas">' + nav + "</nav>" + mioloAnimal(animal, rota.aba) + "</article>";
 }

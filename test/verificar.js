@@ -329,6 +329,8 @@ assert(css.includes("--raio-controle: 8px") && css.includes("--raio-cartao: 14px
 assert(css.includes("--sombra-1:") && css.includes("--sombra-2:"), "duas sombras");
 assert(css.includes("--tipo-13: 13px") && css.includes("--tipo-14: 14px") && css.includes("--tipo-16: 16px") && css.includes("--tipo-20: 20px") && css.includes("--tipo-28: 28px"), "escala de tipo");
 assert(!/(?<![\w-])color:\s*var\(--terracota\)/.test(css), "terracota não é cor de texto");
+assert(css.includes("a.botao") && css.includes("text-decoration: none") && css.includes(".botao:focus-visible") && css.includes(".botao:active") && css.includes(".botao:disabled") && css.includes(".botao.alerta"), "botões com foco, pressionado e desativado");
+assert(app.includes('class="botao" href="#lancar"') && app.includes('class="botao secundario" href="#novo"') && app.includes('class="botao secundario" href="#animal/'), "lançar, novo e editar são botões");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");
 assert(html.includes("Rebanho Santa Terezinha") && html.includes('id="entrada"'), "entrada com a marca");
 assert(!html.includes('id="splash"'), "sem abertura antiga");
