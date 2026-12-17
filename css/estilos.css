@@ -92,14 +92,13 @@ img { max-width: 100%; }
 .login-cartao { position: relative; }
 .login-cartao {
   width: min(480px, 100%);
-  background: var(--branco);
-  border: 1px solid var(--linha);
+  color: var(--tinta);
   border-radius: var(--raio-cartao);
   box-shadow: var(--sombra-2);
   padding: var(--espaco-32) var(--espaco-24);
 }
 .login-cartao h1 { margin: 0 0 var(--espaco-4); font-size: var(--tipo-28); color: var(--verde); }
-.login-cartao .frase { margin: 0; color: var(--cinza); font-size: var(--tipo-14); }
+.login-cartao .frase { margin: 0; color: var(--tinta); font-size: var(--tipo-14); }
 .login-cartao .dono { margin: var(--espaco-12) 0 var(--espaco-16); }
 .login form { display: grid; gap: var(--espaco-8); }
 

@@ -69,6 +69,7 @@ assert(app.includes(">Proprietário</p>") && !app.includes("Proprietário" + "s"
 assert(dados.galinhas === undefined && dados.angolas === undefined && dados.frangosDePeso === undefined, "sem aves");
 assert(!/galinha|frango|angola/i.test(jsonBruto + app + css), "sem menção a aves");
 assert(css.includes("fundo-pasto.jpg") && css.includes("blur(5px)") && css.includes("scale(1.05)"), "fundo de pasto");
+assert(app.includes('class="login-cartao vidro"') && css.includes(".login-cartao .frase { margin: 0; color: var(--tinta);"), "cartão de entrada fosco e frase em tinta");
 assert(!/AgroBrasil|Despesa|gestão financeira|financeiro|R\$/.test(jsonBruto), "sem financeiro");
 
 const touroPorAnimal = {

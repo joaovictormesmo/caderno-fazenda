@@ -246,7 +246,7 @@ function lerRota() {
 function htmlLogin() {
   var m = marca();
   return '<main class="login" id="entrada" data-testid="entrada">' +
-    '<section class="login-cartao">' +
+    '<section class="login-cartao vidro">' +
     "<h1>" + esc(m.nome || "Caderno") + "</h1>" +
     '<p class="frase">' + esc(m.frase || "") + "</p>" +
     "<p>Proprietário</p><p class=\"dono\">" + esc(m.proprietario || "em aberto") + "</p>" +
