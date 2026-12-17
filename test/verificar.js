@@ -330,6 +330,8 @@ assert(css.includes("--sombra-1:") && css.includes("--sombra-2:"), "duas sombras
 assert(css.includes("--tipo-13: 13px") && css.includes("--tipo-14: 14px") && css.includes("--tipo-16: 16px") && css.includes("--tipo-20: 20px") && css.includes("--tipo-28: 28px"), "escala de tipo");
 assert(!/(?<![\w-])color:\s*var\(--terracota\)/.test(css), "terracota não é cor de texto");
 assert(css.includes("max-width: 480px") && css.includes("form label") && css.includes("input.toque"), "formulário com rótulo e largura máxima");
+assert(css.includes("position: sticky") && css.includes("min-height: 48px") && css.includes("text-align: right") && css.includes("overflow-x: auto"), "tabela com cabeçalho fixo e linha alta");
+assert(app.includes('class="num">Peso') && app.includes('class="num">Kg/dia') && app.includes('class="num">Média'), "números alinhados à direita");
 assert(app.includes('data-form="peso"') && app.includes("Peso (kg)"), "peso com rótulo acima do campo");
 assert(css.includes("a.botao") && css.includes("text-decoration: none") && css.includes(".botao:focus-visible") && css.includes(".botao:active") && css.includes(".botao:disabled") && css.includes(".botao.alerta"), "botões com foco, pressionado e desativado");
 assert(app.includes('class="botao" href="#lancar"') && app.includes('class="botao secundario" href="#novo"') && app.includes('class="botao secundario" href="#animal/'), "lançar, novo e editar são botões");

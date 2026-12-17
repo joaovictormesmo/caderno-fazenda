@@ -181,9 +181,18 @@ textarea.campo { min-height: 88px; }
 .numero { font-size: var(--tipo-28); color: var(--verde); margin: 0; }
 .em-aberto, .nota { color: var(--cinza); }
 .tabela-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; background: white; }
-th, td { text-align: left; padding: var(--espaco-8) var(--espaco-12); border-bottom: 1px solid var(--linha); vertical-align: top; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; background: white; }
+thead th { position: sticky; top: 0; z-index: 1; background: var(--branco); }
+th, td {
+  min-height: 48px;
+  height: 48px;
+  text-align: left;
+  padding: var(--espaco-8) var(--espaco-12);
+  border-bottom: 1px solid var(--linha);
+  vertical-align: middle;
+}
 th { font-size: var(--tipo-13); color: var(--cinza); font-weight: 500; }
+th.num, td.num { text-align: right; }
 .ferramentas, .abas, .paginas, .acoes { display: flex; flex-wrap: wrap; gap: var(--espaco-8); align-items: center; }
 .abas a { text-decoration: none; padding: var(--espaco-8) var(--espaco-12); font-size: var(--tipo-14); }
 .abas a.ativo { border-color: var(--terracota); color: var(--tinta); }
