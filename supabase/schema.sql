@@ -54,6 +54,7 @@ create table if not exists public.touros (
   central text,
   "ancestraisInformados" boolean not null default false,
   foto text,
+  "fotoPosicao" text,
   "fotoCredito" text,
   "fotoFonte" text,
   pai jsonb,
@@ -206,7 +207,7 @@ create or replace view public.caderno_touros
 with (security_barrier = true, security_invoker = false) as
 select
   id, nome, raca, registro, central, "ancestraisInformados",
-  foto, "fotoCredito", "fotoFonte", pai, mae, avos, bisavos, fontes,
+  foto, "fotoPosicao", "fotoCredito", "fotoFonte", pai, mae, avos, bisavos, fontes,
   created_at, updated_at
 from public.touros;
 

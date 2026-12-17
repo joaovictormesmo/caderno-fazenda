@@ -68,6 +68,7 @@
         foto: nulo(touro.foto),
         fotoCredito: touro.fotoCredito == null ? null : touro.fotoCredito,
         fotoFonte: nulo(touro.fotoFonte),
+        fotoPosicao: nulo(touro.fotoPosicao),
         pai: touro.pai || null,
         mae: touro.mae || null,
         avos: touro.avos || null,
@@ -333,6 +334,7 @@
         bisavos: linha.bisavos,
         fontes: linha.fontes,
       };
+      if (linha.fotoPosicao) touros[linha.id].fotoPosicao = linha.fotoPosicao;
     });
     return {
       fazenda: {

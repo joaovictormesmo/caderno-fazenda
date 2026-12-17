@@ -33,14 +33,6 @@
       return '<option value="' + grupo + '"' + (ativo ? " selected" : "") + ">" + grupo + "</option>";
     }).join("");
     var aviso = opcoes && opcoes.aviso ? '<p class="aviso-lancamento" role="status">' + esc(opcoes.aviso) + "</p>" : "";
-    var foto = "";
-    if (!novo) {
-      foto = '<label for="foto-arquivo">Foto</label>' +
-        '<input id="foto-arquivo" class="toque" type="file" accept="image/*" data-foto-arquivo>' +
-        '<label for="foto-posicao">Enquadramento</label>' +
-        '<input id="foto-posicao" class="toque" type="range" min="0" max="100" value="' + esc(opcoes && opcoes.posicao != null ? opcoes.posicao : 30) + '" data-foto-posicao>' +
-        '<button type="button" class="toque" data-enviar-foto>Enviar foto</button>';
-    }
     var excluir = "";
     if (!novo && opcoes && opcoes.confirmar) {
       excluir = '<div class="duplicata vidro" data-testid="confirmar-exclusao"><p>Excluir ' + esc(base.nome) + '? Esta ação não desfaz.</p>' +
@@ -62,7 +54,7 @@
       campo("ordemCria", "Ordem da cria", base.ordemCria) +
       '<label for="observacoes">Observações</label><textarea class="toque" id="observacoes" name="observacoes">' + esc(base.observacoes || "") + "</textarea>" +
       '<button type="submit" class="toque toque-salvar">Salvar</button>' +
-      "</form>" + foto + excluir + aviso + "</section>";
+      "</form>" + excluir + aviso + "</section>";
   }
 
   function lerFormulario(form) {
