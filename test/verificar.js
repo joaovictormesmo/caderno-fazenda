@@ -496,6 +496,15 @@ assert(Hoje.htmlHoje(calc, [{
 }], diaSeca).includes("secar 01/12/2026"), "rótulo secar na data");
 assert(!Hoje.secagens(calc, dados.animais, new Date(2027, 1, 23)).some((item) => item.id === "discreta"), "sem secagem depois do parto");
 assert(app.includes("item.atrasada || item.dias <= limite") && app.includes('"secar " + item.data'), "avisos tratam a secagem vencida");
+const fonteBarras = app.slice(app.indexOf("function barras"), app.indexOf("function linhaCurva"));
+const barras = new Function("esc", fonteBarras + "\nreturn barras;")(function (valor) {
+  return String(valor == null ? "" : valor).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+});
+const htmlBarras = barras([["Vacas", 2], ["Bois", 9]]);
+assert(!fonteBarras.includes("<svg") && !fonteBarras.includes("viewBox") && !htmlBarras.includes("<svg") && !htmlBarras.includes("viewBox"), "barras sem svg");
+assert(htmlBarras.includes('role="img"') && htmlBarras.includes("aria-label") && htmlBarras.includes("Bois") && htmlBarras.includes(">9<"), "maior valor da barra fica visível");
+assert(css.includes(".barras") && css.includes(".barra-trilho") && css.includes("height: 14px") && css.includes("font-size: 14px") && css.includes("font-size: 13px"), "tamanho das barras");
+assert(css.includes(".grafico"), "curva continua com a classe grafico");
 assert(Hoje.htmlHoje(calc, [], diaHoje).includes("em aberto"), "hoje em aberto");
 assert(Rotas.rota("#animal/discreta/editar").tipo === "editar" && Rotas.rota("#novo").tipo === "novo", "rotas de edição");
 assert(Rotas.rota("#visao").grupo === "visao" && Rotas.rota("#lancar").tipo === "lancar", "rotas conhecidas");

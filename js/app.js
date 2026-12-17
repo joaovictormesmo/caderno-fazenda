@@ -185,17 +185,17 @@ function proximos(limite) {
 
 function barras(pares) {
   var maximo = 1;
-  pares.forEach(function (par) { if (par[1] > maximo) maximo = par[1]; });
-  var largura = 320;
-  var altura = pares.length * 28 + 8;
-  var corpo = pares.map(function (par, indice) {
-    var y = 8 + indice * 28;
-    var w = Math.max(2, Math.round((par[1] / maximo) * 180));
-    return '<text x="0" y="' + (y + 14) + '" font-size="12">' + esc(par[0]) + '</text>' +
-      '<rect x="130" y="' + y + '" width="' + w + '" height="16" fill="#1f3d32"></rect>' +
-      '<text x="' + (136 + w) + '" y="' + (y + 13) + '" font-size="12">' + esc(String(par[1])) + "</text>";
+  pares.forEach(function (par) { if (Number(par[1]) > maximo) maximo = Number(par[1]); });
+  var linhas = pares.map(function (par) {
+    var valor = Number(par[1]) || 0;
+    var pct = Math.max(0, Math.round((valor / maximo) * 1000) / 10);
+    return '<div class="barra-linha">' +
+      '<span class="barra-nome">' + esc(par[0]) + "</span>" +
+      '<span class="barra-trilho"><span class="barra-preenchimento" style="width:' + pct + '%"></span></span>' +
+      '<span class="barra-numero">' + esc(String(par[1])) + "</span></div>";
   }).join("");
-  return '<svg class="grafico" viewBox="0 0 ' + largura + " " + altura + '" role="img">' + corpo + "</svg>";
+  var rotulo = pares.map(function (par) { return par[0] + " " + par[1]; }).join(", ");
+  return '<div class="barras" role="img" aria-label="' + esc(rotulo) + '">' + linhas + "</div>";
 }
 
 function linhaCurva(animal) {
