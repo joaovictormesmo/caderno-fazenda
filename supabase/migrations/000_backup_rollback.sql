@@ -1,4 +1,3 @@
--- DRAFT - NOT APPLIED
--- O backup nao se desfaz com SQL. Se uma etapa posterior falhar antes de apagar
--- qualquer objeto, restaurar backup-pre-org.dump e recolocar os arquivos do bucket
--- a partir da lista guardada. Nao dropar tabela neste rollback.
+-- NAO rodar como rotina. Apagar backup_etapa3 destroi a copia da etapa 3.
+-- So faria sentido depois de outro backup conferido, fora deste arquivo.
+select 1;

@@ -1,8 +1,10 @@
 -- DRAFT - NOT APPLIED
--- Torna organization_id obrigatorio e impede vinculo entre organizacoes.
+-- Rodar depois de 003c no mesmo corte do frontend.
+-- 003c ja troca o gatilho e preenche auditoria nula, inclusive registro apagado
+-- ligado a unica organizacao, sem mexer em quem.
+-- Este arquivo repete o preenchimento para o caso de uma linha nula ter nascido
+-- entre os dois, e so entao torna organization_id obrigatorio.
 -- Nao remove a chave primaria de texto. Nao apaga linha.
--- O gatilho de auditoria passa a gravar a organizacao da linha.
--- Sem isso, o NOT NULL abaixo faria o proximo lancamento falhar.
 
 create or replace function public.registrar_auditoria()
 returns trigger
@@ -34,16 +36,30 @@ end;
 $$;
 
 update public.auditoria a
-set organization_id = org.id
-from public.organizations org
+set organization_id = f.organization_id
+from public.fazenda f
+where a.organization_id is null and a.tabela = 'fazenda' and a.registro_id = f.id;
+
+update public.auditoria a
+set organization_id = t.organization_id
+from public.touros t
+where a.organization_id is null and a.tabela = 'touros' and a.registro_id = t.id;
+
+update public.auditoria a
+set organization_id = n.organization_id
+from public.animais n
+where a.organization_id is null and a.tabela = 'animais' and a.registro_id = n.id;
+
+update public.auditoria a
+set organization_id = e.organization_id
+from public.eventos e
+where a.organization_id is null and a.tabela = 'eventos' and a.registro_id = e.id;
+
+update public.auditoria a
+set organization_id = o.id
+from public.organizations o
 where a.organization_id is null
-  and (select count(*) from public.organizations) = 1
-  and (
-    (a.tabela = 'fazenda' and exists (select 1 from public.fazenda f where f.id = a.registro_id))
-    or (a.tabela = 'touros' and exists (select 1 from public.touros t where t.id = a.registro_id))
-    or (a.tabela = 'animais' and exists (select 1 from public.animais n where n.id = a.registro_id))
-    or (a.tabela = 'eventos' and exists (select 1 from public.eventos e where e.id = a.registro_id))
-  );
+  and (select count(*) from public.organizations) = 1;
 
 do $$
 declare
@@ -51,7 +67,7 @@ declare
 begin
   select count(*) into sem_org from public.auditoria where organization_id is null;
   if sem_org <> 0 then
-    raise exception 'auditoria sem organizacao: %; parar e nao inventar vinculo', sem_org;
+    raise exception 'auditoria sem organizacao: %; parar sem inventar outra fazenda', sem_org;
   end if;
 end;
 $$;

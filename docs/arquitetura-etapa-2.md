@@ -1,6 +1,6 @@
 # Etapa 2 — arquitetura
 
-**Estado:** desenho e SQL rascunho. Nada disto foi aplicado no projeto `ufybfrfliuvvgxbdropf`. Os arquivos em `supabase/migrations/` começam com `DRAFT - NOT APPLIED`. Não há mudança em `js/calculos.js` nem em `supabase/schema.sql`.
+**Estado em 16/12/2026, depois da etapa 3 reduzida:** já estão no projeto `ufybfrfliuvvgxbdropf` o backup `etapa3_000_backup_tabelas` (schema `backup_etapa3`, fora da API), `001`, `002`, `003` (com gatilhos pausados no preenchimento e as 8 linhas órfãs de auditoria ligadas à organização, `quem` intacto), `003b` (default `organizacao_ativa()` em touros, animais e eventos) e `006`. Organização `f967ca99-e6b9-41e9-98fa-f51b7cd6be0b`, nome Rebanho Santa Terezinha, slug `fazenda`. Contagens: fazenda 1, touros 4, animais 10, eventos 55, editores 1, auditoria 288, fotos 14. Harmonia segue sem pesagem de leite. Ainda não aplicados: `003c`, `004`, `005`, `090`. O `003c` precisa entrar antes de novos lançamentos, porque o gatilho atual grava auditoria com `organization_id` nulo.
 
 **Decisões já dadas em 16/12/2026**
 
@@ -186,16 +186,18 @@ Não se cria a segunda linha em `fazenda` enquanto `uma_fazenda` existir. O test
 
 Todos rascunho. Ordem:
 
-| Arquivo | Faz | Rollback |
+| Arquivo | Estado | Faz |
 | --- | --- | --- |
-| `000_backup.sql` | Não muda o banco. Manda fazer o dump e a lista das fotos. | Guardar o dump. |
-| `001_organizacoes.sql` | Tabelas, funções, RLS do esqueleto. | Apaga só esse esqueleto. |
-| `002_organization_id_anulavel.sql` | Coluna anulável e índice. | Tira a coluna, se o `003` ainda não a tornou obrigatória. |
-| `003_preencher_organizacao.sql` | Uma organização, o `owner`, preenche as linhas. | Zera a coluna e remove essa organização. |
-| `004_chaves_compostas.sql` | Gatilho de auditoria, `NOT NULL`, unicidade, FKs compostas. | Desfaz isso e devolve o gatilho antigo. |
-| `005_rls.sql` | Troca a RLS do rebanho. Não mexe no `GRANT` das views. | Recria `*_editor` com `eh_editor()`. |
-| `006_storage_rascunho.sql` | Políticas do prefixo novo. Bucket continua público. | Tira essas políticas. Não apaga objeto. |
-| `090_corte_privado.sql` | Views filtradas, sem `anon`, bucket privado, `quem` fora do `GRANT`. Só com o frontend novo e com as 14 cópias. | Devolve views, `GRANT` anônimo, bucket público e políticas `eh_editor()` das fotos. |
+| `000_backup.sql` | Aplicado como `etapa3_000_backup_tabelas` | Schema `backup_etapa3`, cópia das tabelas e da lista de fotos. Sem política, fora da API. |
+| `001_organizacoes.sql` | Aplicado | Tabelas, funções, RLS do esqueleto. |
+| `002_organization_id_anulavel.sql` | Aplicado | Coluna anulável. |
+| `003_preencher_organizacao.sql` | Aplicado, com pausa de gatilho e 8 órfãs | Uma organização e o `owner`. |
+| `003b_padrao_organizacao.sql` | Aplicado | Default `organizacao_ativa()` em touros, animais e eventos. Coluna anulável. |
+| `003c_auditoria_organizacao.sql` | Não aplicado | Gatilho grava `organization_id`. Preenche nulos, inclusive registro apagado na única organização. `quem` intacto. |
+| `004_chaves_compostas.sql` | Não aplicado | Repete o preenchimento, depois `NOT NULL` e chaves compostas. |
+| `005_rls.sql` | Não aplicado | Troca a RLS do rebanho. Não mexe no `GRANT` das views. |
+| `006_storage_rascunho.sql` | Aplicado | Políticas do prefixo novo. Bucket continua público. |
+| `090_corte_privado.sql` | Não aplicado | Views filtradas, sem `anon`, bucket privado. Só com o frontend novo e com as 14 cópias. |
 
 ## 10. O que ainda precisa de aprovação antes da etapa 3
 
@@ -209,6 +211,6 @@ Além disso, ponto a ponto:
 4. Marca (`fazenda`) só para `owner` e `admin`. O usuário atual vira `owner`, então ele continua podendo alterar o nome. Um `editor` futuro não altera a marca.
 5. Cópia das 14 fotos pela API, no mesmo lançamento do `090`, sem apagar `animais/*.webp`. Objeto cujo nome não é um id conhecido: parar.
 6. `090` (anon e bucket) somente junto com o JavaScript da tela de entrada. `001`–`006` sozinhos deixam o site público de propósito.
-7. O JSON em `data/animais.json` continua publicado como fallback. Fechar o banco não recolhe essa cópia. Tirá-la do Git é outro pedido.
+7. O site novo não busca `data/animais.json`. A cópia de teste foi para `test/fixtures/animais.json`. O histórico do Git ainda tem a cópia antiga.
 8. `editores` não é apagada agora. Dropar essa tabela é outro pedido, depois que o site deixar de chamar `souEditor()`.
 9. Revogar `SELECT` de `auditoria.quem` só no `090`.

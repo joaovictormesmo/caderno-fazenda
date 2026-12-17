@@ -1,4 +1,4 @@
--- DRAFT - NOT APPLIED
+-- APLICADO na etapa 3 reduzida, sem mudanca neste arquivo.
 -- Nao torna o bucket privado. Nao apaga animais/*.webp.
 -- A copia dos bytes nao e um INSERT em storage.objects: isso nao duplica o arquivo.
 -- Na etapa 3, com o backup da lista dos 14 objetos, copiar pela API de Storage

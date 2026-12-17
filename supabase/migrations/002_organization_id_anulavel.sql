@@ -1,4 +1,4 @@
--- DRAFT - NOT APPLIED
+-- APLICADO na etapa 3 reduzida, sem mudanca neste arquivo.
 -- Acrescenta organization_id anulavel. A leitura anonima das views nao muda:
 -- as views listam colunas e nao incluem esta.
 

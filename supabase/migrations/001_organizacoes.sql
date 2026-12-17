@@ -1,5 +1,4 @@
--- DRAFT - NOT APPLIED
--- Nao executar ate a etapa 3 aprovada.
+-- APLICADO na etapa 3 reduzida, sem mudanca neste arquivo.
 -- Cria o esqueleto multi-tenant. Nao mexe nas tabelas do rebanho nem nas views.
 -- Nao cria organizacao de demonstracao.
 

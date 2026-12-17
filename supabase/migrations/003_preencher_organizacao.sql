@@ -1,7 +1,14 @@
--- DRAFT - NOT APPLIED
--- Uma organizacao, a fazenda que ja existe. Nenhum rebanho de teste.
--- O dono e o user_id que ja esta em editores. Sem nome e sem e-mail neste arquivo.
--- Harmonia permanece. Nenhuma linha de evento e apagada.
+-- APLICADO na etapa 3 reduzida, com dois ajustes em relacao ao rascunho:
+-- 1. Os gatilhos de usuario ficam desligados durante o preenchimento de organization_id.
+-- 2. Depois da auditoria que casa com registro vivo, as 8 linhas orfas
+--    (ids 69, 140, 211, 282, 285, 286, 287, 288; tabela eventos;
+--    registro_id das pesagens de leite da Harmonia que foram apagadas)
+--    recebem a unica organizacao. quem nao e alterado.
+-- Resultado ao vivo: organizacao f967ca99-e6b9-41e9-98fa-f51b7cd6be0b,
+-- nome Rebanho Santa Terezinha, slug fazenda.
+-- Contagens depois desta etapa: fazenda 1, touros 4, animais 10, eventos 55,
+-- editores 1, auditoria 288.
+-- Harmonia permanece. Nenhuma linha de evento e apagada por este arquivo.
 
 do $$
 declare
@@ -41,10 +48,20 @@ begin
 
   update public.profiles set active_organization_id = org where user_id = dono;
 
+  alter table public.fazenda disable trigger user;
+  alter table public.touros disable trigger user;
+  alter table public.animais disable trigger user;
+  alter table public.eventos disable trigger user;
+
   update public.fazenda set organization_id = org where id = 'fazenda';
   update public.touros set organization_id = org where organization_id is null;
   update public.animais set organization_id = org where organization_id is null;
   update public.eventos set organization_id = org where organization_id is null;
+
+  alter table public.fazenda enable trigger user;
+  alter table public.touros enable trigger user;
+  alter table public.animais enable trigger user;
+  alter table public.eventos enable trigger user;
 
   update public.auditoria a
   set organization_id = org
@@ -55,6 +72,11 @@ begin
       or (a.tabela = 'animais' and exists (select 1 from public.animais n where n.id = a.registro_id))
       or (a.tabela = 'eventos' and exists (select 1 from public.eventos e where e.id = a.registro_id))
     );
+
+  update public.auditoria
+  set organization_id = org
+  where id in (69, 140, 211, 282, 285, 286, 287, 288)
+    and organization_id is null;
 
   select count(*) into sem_org from public.animais where organization_id is null;
   if sem_org <> 0 then

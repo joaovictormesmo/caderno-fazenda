@@ -1,16 +1,45 @@
--- DRAFT - NOT APPLIED
--- Nao executar no projeto ufybfrfliuvvgxbdropf ate a etapa 3 ser aprovada.
--- Este arquivo nao muda o banco. E o passo 0, feito a mao, antes dos demais.
+-- APLICADO na etapa 3 reduzida, com o nome etapa3_000_backup_tabelas.
+-- Copia de seguranca dentro do banco. Nao entra na API (schema fora do exposed schemas).
+-- Nao apaga o rebanho. Nao lista nomes de arquivo inventados: a copia le storage.objects.
 
--- 1. Dump logico completo (schema + dados), guardado fora do Git:
---    pg_dump --format=custom --no-owner --dbname="$SUPABASE_DB_URL" --file=backup-pre-org.dump
--- 2. Lista dos objetos do bucket fotos (hoje 14 WebP em animais/):
---    nome, tamanho e checksum. Guardar fora do Git.
--- 3. Conferir que o dump abre (pg_restore --list backup-pre-org.dump) antes de rodar 001.
--- 4. Anotar as contagens lidas no backup. O preenchimento (003) para se alguma nao fechar.
---    Esperado informado, a conferir no dump, nao a inventar:
---    fazenda 1, touros 4, animais 10 (Harmonia incluida), eventos 56,
---    editores 1 (user_id f5ca5a02-456a-4862-baf6-10aaf186b8c0),
---    auditoria: todas as linhas, inclusive as de carga com quem nulo.
--- 5. Nao ha pesagem de leite de 17 kg da Harmonia para apagar.
---    O 17 kg que existe e o da Discreta (mes 3) e fica.
+create schema if not exists backup_etapa3;
+
+create table if not exists backup_etapa3.fazenda as
+select * from public.fazenda;
+
+create table if not exists backup_etapa3.touros as
+select * from public.touros;
+
+create table if not exists backup_etapa3.animais as
+select * from public.animais;
+
+create table if not exists backup_etapa3.eventos as
+select * from public.eventos;
+
+create table if not exists backup_etapa3.editores as
+select * from public.editores;
+
+create table if not exists backup_etapa3.auditoria as
+select * from public.auditoria;
+
+create table if not exists backup_etapa3.storage_fotos as
+select
+  id,
+  bucket_id,
+  name,
+  created_at,
+  updated_at,
+  metadata
+from storage.objects
+where bucket_id = 'fotos';
+
+revoke all on schema backup_etapa3 from public, anon, authenticated;
+revoke all on all tables in schema backup_etapa3 from public, anon, authenticated;
+
+alter table backup_etapa3.fazenda enable row level security;
+alter table backup_etapa3.touros enable row level security;
+alter table backup_etapa3.animais enable row level security;
+alter table backup_etapa3.eventos enable row level security;
+alter table backup_etapa3.editores enable row level security;
+alter table backup_etapa3.auditoria enable row level security;
+alter table backup_etapa3.storage_fotos enable row level security;
