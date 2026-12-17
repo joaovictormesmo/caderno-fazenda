@@ -347,7 +347,7 @@ assert(regrasIcone.length > 0 && regrasIcone.every(function (regra) {
   return !/display:\s*none|visibility:\s*hidden|opacity:\s*0|width:\s*0|height:\s*0|font-size:\s*0/.test(regra);
 }) && !/\.menu[^{}]*svg[^{}]*\{[^}]*display:\s*none/.test(css), "o css do menu não esconde .icone");
 assert(menuLateral.includes('class="icone"') && menuLateral.includes('width="20"') && menuLateral.includes('height="20"') && menuLateral.includes('stroke="currentColor"') && /\.menu a\s*\{[^}]*color:\s*white[^}]*display:\s*flex[^}]*align-items:\s*center/.test(css), "ícone de 20px, claro e alinhado ao rótulo");
-assert(/\.menu a\s*\{[^}]*min-height:\s*44px/.test(css) && /\.abas a\s*\{[^}]*min-height:\s*44px/.test(css) && /\.dia button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/.test(css), "abas, dias e links com 44px");
+assert(/\.menu a\s*\{[^}]*min-height:\s*44px/.test(css) && /\.abas a\s*\{[^}]*min-height:\s*44px/.test(css) && /\.calendario-lista \.dia > button \{[^}]*min-height:\s*44px/.test(css) && /\.calendario \.dia > button\[data-acao="cal-dia"\] \{[^}]*min-height:\s*44px/.test(css), "abas, dias e links com 44px");
 assert(/\.login \{[^}]*overflow:\s*hidden/.test(css), "entrada sem rolagem lateral");
 assert(menuLateral.indexOf('["calendario"') > menuLateral.indexOf('["Produção"') && menuLateral.indexOf('["calendario"') < menuLateral.indexOf('["Gestão"'), "calendário fica em produção");
 assert(app.includes('aria-controls="menu-lateral"') && app.includes('class="vela"') && css.includes(".casca.menu-aberto .menu"), "gaveta no telefone");
@@ -368,6 +368,10 @@ assert(ficha.includes("ficha-topo") && ficha.includes('data-testid="detalhe"') &
 assert(app.includes('"foto-lista"') && app.includes('"foto-ficha"') && css.includes("width: 96px") && css.includes("height: 72px") && css.includes("width: 240px") && css.includes("height: 180px") && css.includes("object-fit: contain"), "fotos em 4:3 sem corte");
 assert(app.includes("evento-secagem") && app.includes("evento-conferencia") && app.includes("calendario-lista"), "calendário com tipo escrito");
 assert(css.includes(".calendario { display: none; }") && css.includes(".calendario-lista { display: block; }"), "mês vira lista no telefone");
+const mover = new Function(app.slice(app.indexOf("function isoHoje"), app.indexOf("function podeLancar")) + "\nreturn moverCursor;")();
+assert(mover("2026-01-31", "mes", 1) === "2026-02-28" && mover("2026-03-31", "mes", -1) === "2026-02-28", "mês do calendário não pula fevereiro");
+assert(mover("2026-12-17", "mes", 1) === "2027-01-17" && mover("2026-12-17", "dia", 1) === "2026-12-18" && mover("2026-12-17", "semana", 1) === "2026-12-24", "dia e semana andam um passo");
+assert(app.includes('calendario-lista') && app.slice(app.indexOf("lista.push"), app.indexOf("return '<div class=\"calendario\"")).includes('data-acao="cal-dia"'), "dia da lista abre no telefone");
 assert(app.includes("ficha-grade") && css.includes(".ficha-grade"), "dados da ficha em grade");
 assert(painel.includes("Produção do dia") && painel.includes("class=\"composicao\""), "quatro números e composição em linha");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");

@@ -77,6 +77,21 @@ function isoHoje(data) {
   return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (dia < 10 ? "0" : "") + dia;
 }
 
+function moverCursor(iso, modo, delta) {
+  var base = new Date(String(iso) + "T12:00:00");
+  var passo = Number(delta) || 0;
+  if (modo === "dia") base.setDate(base.getDate() + passo);
+  else if (modo === "semana") base.setDate(base.getDate() + passo * 7);
+  else {
+    var dia = base.getDate();
+    base.setDate(1);
+    base.setMonth(base.getMonth() + passo);
+    var ultimo = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+    base.setDate(Math.min(dia, ultimo));
+  }
+  return isoHoje(base);
+}
+
 function podeLancar() {
   return papel === "owner" || papel === "admin" || papel === "editor";
 }
@@ -867,11 +882,13 @@ function htmlMes(base) {
     var itens = itensDoDia(iso);
     var noMes = cursor.getMonth() === mes;
     grade.push('<div class="dia' + (noMes ? "" : " fora") + (iso === isoHoje(new Date()) ? " hoje" : "") + '">' +
-      '<button type="button" data-acao="cal-dia" data-dia="' + iso + '">' + cursor.getDate() + "</button>" +
+      '<button type="button" data-acao="cal-dia" data-dia="' + iso + '" aria-label="' + esc(C.formatarData(iso)) + '"></button>' +
+      '<span class="dia-num">' + cursor.getDate() + "</span>" +
       itens.slice(0, 3).map(htmlEvento).join("") +
       "</div>");
-    if (noMes && itens.length) {
-      lista.push('<article class="dia"><h3>' + esc(C.formatarData(iso)) + "</h3>" + itens.map(htmlEvento).join("") + "</article>");
+    if (noMes) {
+      lista.push('<article class="dia"><button type="button" data-acao="cal-dia" data-dia="' + iso + '">' + esc(C.formatarData(iso)) + "</button>" +
+        (itens.length ? itens.map(htmlEvento).join("") : '<p class="em-aberto">em aberto</p>') + "</article>");
     }
     cursor.setDate(cursor.getDate() + 1);
   }
@@ -1551,10 +1568,7 @@ document.addEventListener("click", function (evento) {
   if (acao === "editar-peso") ui.pesoId = botao.getAttribute("data-id");
   if (acao === "pagina") ui.pagina += Number(botao.getAttribute("data-delta") || 0);
   if (acao === "cal") {
-    var base = new Date((ui.cursor || isoHoje(new Date())) + "T12:00:00");
-    var passo = ui.calModo === "dia" ? 1 : ui.calModo === "semana" ? 7 : 30;
-    base.setDate(base.getDate() + passo * Number(botao.getAttribute("data-delta") || 1));
-    ui.cursor = isoHoje(base);
+    ui.cursor = moverCursor(ui.cursor || isoHoje(new Date()), ui.calModo || "mes", botao.getAttribute("data-delta") || 1);
   }
   if (acao === "cal-modo") ui.calModo = botao.getAttribute("data-modo");
   if (acao === "cal-dia") {
