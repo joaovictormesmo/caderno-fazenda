@@ -45,6 +45,8 @@
   --vidro-borda: rgb(255 255 255 / .5);
   --vidro-blur: blur(14px) saturate(140%);
   --vidro-opaco: rgb(255 255 255 / .94);
+  --motion-hover: 150ms;
+  --motion-abrir: 220ms;
   font-family: "Outfit", "Segoe UI", sans-serif;
   font-size: var(--tipo-16);
 }
@@ -244,11 +246,11 @@ th, td {
 }
 th { font-size: var(--tipo-13); color: var(--cinza); font-weight: 500; }
 th.num, td.num { text-align: right; }
-td:has(.touro-mini) { height: auto; }
+td:has(.foto-lista) { height: auto; }
 .ferramentas, .abas, .paginas, .acoes { display: flex; flex-wrap: wrap; gap: var(--espaco-8); align-items: center; }
 .abas a { text-decoration: none; padding: var(--espaco-8) var(--espaco-12); font-size: var(--tipo-14); min-height: 44px; display: inline-flex; align-items: center; }
 .abas a.ativo { border-color: var(--terracota); color: var(--tinta); }
-.no { border: 1px solid var(--linha); border-radius: var(--raio-controle); background: white; padding: var(--espaco-8) var(--espaco-12); }
+.no { display: flex; flex-direction: column; align-items: flex-start; gap: var(--espaco-4); border: 1px solid var(--linha); border-radius: var(--raio-controle); background: white; padding: var(--espaco-8) var(--espaco-12); }
 .no small { display: block; color: var(--cinza); font-size: var(--tipo-13); }
 .nivel { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--espaco-8); margin-bottom: var(--espaco-8); }
 .calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--espaco-4); }
@@ -285,10 +287,37 @@ td:has(.touro-mini) { height: auto; }
 .barra-trilho { display: block; height: 14px; background: var(--linha); border-radius: var(--raio-controle); }
 .barra-preenchimento { display: block; height: 14px; background: var(--verde); }
 .barra-numero { font-size: 13px; white-space: nowrap; }
-.foto-animal { width: 120px; height: 150px; object-fit: cover; background: var(--areia); border-radius: var(--raio-controle); }
-.touro-mini { width: 64px; height: 64px; object-fit: cover; border-radius: var(--raio-controle); background: var(--areia); }
-.touro-mini.sem-foto { display: inline-flex; align-items: center; justify-content: center; color: var(--cinza); font-size: var(--tipo-13); text-align: center; }
-.ficha-topo { display: grid; grid-template-columns: 120px 1fr auto; gap: var(--espaco-16); align-items: center; margin-bottom: var(--espaco-16); }
+.moldura {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: var(--areia);
+  color: var(--tinta);
+  border-radius: var(--raio-controle);
+  font: inherit;
+  cursor: pointer;
+}
+.moldura .foto-quadro { display: block; width: 100%; height: 100%; overflow: hidden; }
+.moldura img { width: 100%; height: 100%; object-fit: contain; background: var(--areia); display: block; }
+.foto-espera { font-size: var(--tipo-13); color: var(--tinta); }
+.foto-ficha { width: 240px; height: 180px; }
+.foto-lista { width: 96px; height: 72px; flex: 0 0 auto; }
+.foto-ampliada {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: var(--espaco-16);
+  background: rgba(28, 36, 32, 0.72);
+}
+.foto-ampliada-caixa { display: grid; gap: var(--espaco-12); justify-items: end; max-width: min(960px, 100%); }
+.foto-ampliada .foto-luz { width: min(960px, 100%); height: auto; aspect-ratio: 4 / 3; cursor: default; }
+.ficha-topo { display: grid; grid-template-columns: 240px 1fr auto; gap: var(--espaco-16); align-items: center; margin-bottom: var(--espaco-16); }
 .ficha-topo h2 { margin: 0; font-size: var(--tipo-28); }
 .ficha-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--espaco-12); }
 .ficha-grade span { display: block; color: var(--cinza); font-size: var(--tipo-13); }
@@ -322,23 +351,49 @@ td:has(.touro-mini) { height: auto; }
   .menu a.ativo, .menu a:focus-visible { background: var(--verde-2); color: white; }
   .casca.menu-aberto .menu { display: flex; }
   .casca.menu-aberto .vela { display: block; position: fixed; inset: 0; z-index: 3; }
+  body:has(.menu-aberto) { overflow: hidden; }
   .menu-botao { display: inline-flex; }
-  .ficha-topo { grid-template-columns: 96px 1fr; }
+  .ficha-topo { grid-template-columns: 1fr; }
+  .foto-ficha { width: 100%; height: auto; aspect-ratio: 4 / 3; }
   .ficha-topo .acoes { grid-column: 1 / -1; }
   .barra-linha { font-size: 13px; grid-template-columns: minmax(5.5rem, 40%) minmax(0, 1fr) auto; }
   .topo { flex-wrap: wrap; }
   .topo .busca { max-width: none; flex: 1 1 100%; }
+}
+@media (min-width: 801px) {
+  .menu {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    align-self: start;
+    overflow-y: auto;
+  }
+}
+@keyframes troca { from { opacity: 0; } to { opacity: 1; } }
+@keyframes surgir { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes surgir-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gaveta { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .cartao, .tabela-wrap tbody tr, .moldura .foto-quadro { transition: transform var(--motion-hover) ease-out; }
+  .miolo.troca { animation: troca var(--motion-hover) ease-out; }
+  .foto-ampliada, .dialogo, .duplicata { animation: surgir var(--motion-abrir) ease-out; }
+  .menu-usuario-painel { animation: surgir-fade var(--motion-abrir) ease-out; }
+}
+@media (max-width: 800px) and (prefers-reduced-motion: no-preference) {
+  .casca.menu-aberto .menu { animation: gaveta var(--motion-abrir) ease-out; }
 }
 @media (hover: hover) {
   .menu a:hover { background: var(--verde-2); color: white; }
   .botao:hover, a.botao:hover, button.toque:hover, .toque-salvar:hover { background: var(--verde-2); }
   .botao.secundario:hover, a.botao.secundario:hover, .toque-secundario:hover { background: var(--areia); }
   .botao.alerta:hover { background: #7e2424; }
+  .cartao:hover, .tabela-wrap tbody tr:hover { transform: translateY(-2px); box-shadow: var(--sombra-2); }
+  .moldura:hover .foto-quadro { transform: scale(1.03); }
 }
 @media (pointer: coarse) {
   .menu a, .botao, .campo { min-height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  * { scroll-behavior: auto; }
-  .vidro { transition: none; }
+  * { scroll-behavior: auto; animation: none; }
+  .vidro, .cartao, .tabela-wrap tbody tr, .moldura .foto-quadro { transition: none; }
 }

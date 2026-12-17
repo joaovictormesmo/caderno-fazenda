@@ -22,6 +22,38 @@
     return "center " + n + "%";
   }
 
+  function limitar(valor) {
+    var n = Math.round(Number(valor) || 0);
+    if (n < 0) return 0;
+    if (n > 100) return 100;
+    return n;
+  }
+
+  function zoomDe(valor) {
+    var n = Math.round((Number(valor) || 1) * 10) / 10;
+    if (n < 1) return 1;
+    if (n > 2) return 2;
+    return n;
+  }
+
+  function lerEnquadramento(texto) {
+    var bruto = String(texto || "").trim();
+    var antigo = /^center\s+(\d+(?:\.\d+)?)%$/i.exec(bruto);
+    if (antigo) return { x: 50, y: limitar(antigo[1]), z: 1 };
+    var novo = /^(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%(?:\s+(\d+(?:\.\d+)?))?$/.exec(bruto);
+    if (novo) return { x: limitar(novo[1]), y: limitar(novo[2]), z: novo[3] ? zoomDe(novo[3]) : 1 };
+    return { x: 50, y: 50, z: 1 };
+  }
+
+  function textoEnquadramento(x, y, z) {
+    return limitar(x) + "% " + limitar(y) + "% " + zoomDe(z);
+  }
+
+  function estiloEnquadramento(texto) {
+    var item = lerEnquadramento(texto);
+    return "object-position:" + item.x + "% " + item.y + "%;transform:scale(" + item.z + ")";
+  }
+
   function desenhar(bitmap, largura, fracao) {
     var altura = Math.max(1, Math.round(bitmap.height * (largura / bitmap.width)));
     var tela = document.createElement("canvas");
@@ -66,6 +98,9 @@
     LIMITE: LIMITE,
     proximaTentativa: proximaTentativa,
     posicaoCss: posicaoCss,
+    lerEnquadramento: lerEnquadramento,
+    textoEnquadramento: textoEnquadramento,
+    estiloEnquadramento: estiloEnquadramento,
     arquivoParaWebp: arquivoParaWebp,
   };
 });

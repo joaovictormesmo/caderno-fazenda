@@ -167,6 +167,10 @@ export function caminhoFoto(org, animalId) {
   return "organizations/" + org + "/animals/" + animalId + "/" + animalId + ".webp";
 }
 
+export function caminhoFotoTouro(org, touroId) {
+  return "organizations/" + org + "/animals/touros/" + touroId + "/" + touroId + ".webp";
+}
+
 var ORG_FOTOS = "f967ca99-e6b9-41e9-98fa-f51b7cd6be0b";
 var MAPA_FOTOS = [
   ["animais/discreta.webp", "animals/discreta/discreta.webp"],

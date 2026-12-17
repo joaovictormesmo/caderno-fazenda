@@ -47,6 +47,7 @@ var ui = {
   relatorio: "rebanho",
   animalRel: "",
   confirmar: "",
+  ampliar: null,
   pesoId: "",
   comparar: {},
 };
@@ -446,7 +447,7 @@ function htmlRebanho(rota) {
       ? '<form data-form="peso" data-id="' + esc(animal.id) + '"><label>Peso (kg)<input class="campo" name="kg" inputmode="decimal" required></label><label>Data<input class="campo" type="date" name="data" value="' + isoHoje(new Date()) + '" required></label><button class="botao" type="submit">Salvar peso</button></form>'
       : esc(animal.pesoKg == null ? "em aberto" : numeroPt(animal.pesoKg) + " kg") +
         (podeLancar() ? ' <button type="button" class="botao secundario" data-acao="editar-peso" data-id="' + esc(animal.id) + '">Peso</button>' : "");
-    return "<tr><td><a href=\"#animal/" + esc(animal.id) + "\">" + esc(animal.nome) + "</a></td><td>" +
+    return "<tr><td>" + htmlMoldura(animal.foto, "foto-lista", animal.fotoPosicao) + '<a href="#animal/' + esc(animal.id) + '">' + esc(animal.nome) + "</a></td><td>" +
       esc(animal.grupo) + "</td><td>" + esc(statusDe(animal)) + '</td><td class="num">' + peso + '</td><td class="num">' +
       esc(textoPersistencia(animal)) + "</td></tr>";
   }).join("");
@@ -484,9 +485,18 @@ function htmlFormAnimal(animal) {
 }
 
 function htmlFotoForm(animal) {
-  return '<form data-form="foto" data-id="' + esc(animal.id) + '">' +
-    '<label>Foto <input class="campo" type="file" name="arquivo" accept="image/*"></label>' +
-    '<label>Enquadramento <input class="campo" type="range" name="posicao" min="0" max="100" value="30"></label>' +
+  return htmlFormularioFoto("foto", animal.id, animal.foto, animal.fotoPosicao);
+}
+
+function htmlFormularioFoto(nome, id, caminho, posicao) {
+  var e = Foto.lerEnquadramento(posicao);
+  return '<form data-form="' + nome + '" data-id="' + esc(id) + '">' +
+    '<p class="nota">Se você só mudar o enquadramento, o arquivo já salvo continua o mesmo.</p>' +
+    htmlMoldura(caminho, "foto-lista", posicao, true) +
+    '<label>Foto nova <input class="campo" type="file" name="arquivo" accept="image/*" data-previa-arquivo></label>' +
+    '<label>Horizontal <input class="campo" type="range" name="x" min="0" max="100" value="' + e.x + '"></label>' +
+    '<label>Vertical <input class="campo" type="range" name="y" min="0" max="100" value="' + e.y + '"></label>' +
+    '<label>Zoom <input class="campo" type="range" name="z" min="1" max="2" step="0.1" value="' + e.z + '"></label>' +
     '<button class="botao" type="submit">Enviar foto</button></form>';
 }
 
@@ -512,9 +522,30 @@ function htmlAnimal(rota) {
     '<nav class="abas">' + nav + "</nav>" + mioloAnimal(animal, rota.aba) + "</article>";
 }
 
+function htmlMoldura(caminho, classe, posicao, previa) {
+  var estilo = Foto.estiloEnquadramento(posicao);
+  var espera = '<span class="foto-espera"' + (caminho ? " hidden" : "") + ">Sem foto</span>";
+  var img = '<span class="foto-quadro"><img alt="" hidden ' +
+    (previa ? "data-previa " : "") +
+    (caminho ? 'data-foto-caminho="' + esc(caminho) + '" ' : "") +
+    'data-foto-estilo="' + esc(estilo) + '"></span>';
+  if (!caminho && !previa) return '<span class="moldura ' + classe + '">' + espera + "</span>";
+  if (!caminho) return '<span class="moldura ' + classe + '">' + img + espera + "</span>";
+  return '<button type="button" class="moldura ' + classe + '" data-acao="ampliar" data-foto-caminho="' + esc(caminho) + '" data-foto-posicao="' + esc(posicao || "") + '" aria-label="Ampliar foto">' +
+    img + espera + "</button>";
+}
+
 function htmlFotoAnimal(animal) {
-  if (!animal.foto) return '<p class="em-aberto">Sem foto</p>';
-  return '<img class="foto-animal" alt="" data-foto-caminho="' + esc(animal.foto) + '" src="">';
+  return htmlMoldura(animal.foto, "foto-ficha", animal.fotoPosicao);
+}
+
+function htmlAmpliada() {
+  if (!ui.ampliar) return "";
+  return '<div class="foto-ampliada" data-acao="fechar-foto" role="dialog" aria-modal="true" aria-label="Foto ampliada">' +
+    '<div class="foto-ampliada-caixa" data-acao="segurar">' +
+    '<button type="button" class="botao secundario" data-acao="fechar-foto">Fechar</button>' +
+    htmlMoldura(ui.ampliar.caminho, "foto-luz", ui.ampliar.posicao) +
+    "</div></div>";
 }
 
 function mioloAnimal(animal, aba) {
@@ -634,11 +665,11 @@ function htmlArvore(animal) {
   var bisavos = touro && touro.bisavos ? touro.bisavos : {};
   function fotoDe(valor) {
     if (!valor || typeof valor !== "object" || !valor.foto) return "";
-    return '<img class="foto-animal" alt="" data-foto-caminho="' + esc(valor.foto) + '" src="">';
+    return htmlMoldura(valor.foto, "foto-lista", valor.fotoPosicao || "");
   }
   function no(titulo, texto, extra, foto) {
-    return '<div class="no"><strong>' + esc(titulo) + "</strong><span>" + esc(texto || "não informado") + "</span>" +
-      (extra ? "<small>" + esc(extra) + "</small>" : "") + fotoDe(foto) + "</div>";
+    return '<div class="no">' + fotoDe(foto) + '<strong>' + esc(titulo) + "</strong><span>" + esc(texto || "não informado") + "</span>" +
+      (extra ? "<small>" + esc(extra) + "</small>" : "") + "</div>";
   }
   var pai = touro ? [touro.nome, touro.raca, touro.registro, touro.central].filter(Boolean).join(" · ") : "não informado";
   var mae = pessoa(g.mae);
@@ -738,9 +769,7 @@ function htmlTouros(rota) {
   var mapa = (caderno && caderno.touros) || {};
   var linhas = Object.keys(mapa).map(function (id) {
     var touro = mapa[id];
-    var fotoTouro = touro.foto
-      ? '<img class="touro-mini" alt="" data-foto-caminho="' + esc(touro.foto) + '" src="">'
-      : '<span class="touro-mini sem-foto">Sem foto</span>';
+    var fotoTouro = htmlMoldura(touro.foto, "foto-lista", touro.fotoPosicao);
     return "<tr><td>" + fotoTouro + '<a href="#touro/' + esc(id) + '">' + esc(touro.nome) + "</a></td><td>" +
       esc(touro.raca || "não informado") + "</td><td>" + esc(touro.registro || "não informado") + "</td><td>" +
       esc(touro.central || "não informado") + "</td><td>" + esc(usoTouro(Object.assign({ id: id }, touro))) + "</td></tr>";
@@ -753,7 +782,8 @@ function htmlTouros(rota) {
       '<label>Raça <input class="campo" name="raca" value="' + esc(atual ? atual.raca : "") + '"></label>' +
       '<label>Identificação <input class="campo" name="registro" value="' + esc(atual ? atual.registro : "") + '"></label>' +
       '<label>Central <input class="campo" name="central" value="' + esc(atual ? atual.central : "") + '"></label>' +
-      '<button class="botao" type="submit">Salvar touro</button></form>';
+      '<button class="botao" type="submit">Salvar touro</button></form>' +
+      (atual ? htmlFormularioFoto("touro-foto", rota.id, atual.foto, atual.fotoPosicao) : "");
   }
   return "<section><h2>Touros</h2>" + form +
     '<div class="tabela-wrap"><table><thead><tr><th>Nome</th><th>Raça</th><th>Identificação</th><th>Central</th><th>Uso</th></tr></thead><tbody>' +
@@ -998,18 +1028,40 @@ function render() {
     return;
   }
   var rota = lerRota();
+  var chaveRota = [rota.nome, rota.id || "", rota.aba || "", rota.novo ? "novo" : "", rota.lancar ? "lancar" : ""].join("/");
+  var troca = ui.rotaVista && ui.rotaVista !== chaveRota;
+  ui.rotaVista = chaveRota;
   raiz.innerHTML = '<div class="casca' + (menuAberto ? " menu-aberto" : "") + '">' +
     '<button type="button" class="vela" data-acao="menu" aria-label="Fechar menu"></button>' + htmlMenu(rota) + htmlTopo(rota) +
-    '<main class="miolo">' + (aviso ? '<p class="aviso-pagina" role="status">' + esc(aviso) + "</p>" : "") + pagina(rota) + "</main></div>";
+    '<main class="miolo' + (troca ? " troca" : "") + '">' + (aviso ? '<p class="aviso-pagina" role="status">' + esc(aviso) + "</p>" : "") + pagina(rota) + "</main></div>" + htmlAmpliada();
   resolverFotos();
   preencherAuditoria();
 }
 
+function falhaFoto(img) {
+  img.removeAttribute("src");
+  img.hidden = true;
+  var espera = img.closest(".moldura") && img.closest(".moldura").querySelector(".foto-espera");
+  if (espera) {
+    espera.hidden = false;
+    espera.textContent = "Sem foto";
+  }
+}
+
 function resolverFotos() {
-  document.querySelectorAll("[data-foto-caminho]").forEach(function (img) {
+  document.querySelectorAll("img[data-foto-caminho]").forEach(function (img) {
+    var estilo = img.getAttribute("data-foto-estilo");
+    if (estilo) img.setAttribute("style", estilo);
     Api.urlFoto(supabase, img.getAttribute("data-foto-caminho"), orgId).then(function (url) {
-      if (url) img.src = url;
-    }).catch(function () {});
+      if (!url) { falhaFoto(img); return; }
+      img.onload = function () {
+        img.hidden = false;
+        var espera = img.closest(".moldura") && img.closest(".moldura").querySelector(".foto-espera");
+        if (espera) espera.hidden = true;
+      };
+      img.onerror = function () { falhaFoto(img); };
+      img.src = url;
+    }).catch(function () { falhaFoto(img); });
   });
 }
 
@@ -1271,18 +1323,32 @@ async function aoEnviar(form) {
       aviso = "Animal salvo.";
       location.hash = "#animal/" + lido.id;
       await recarregar();
-    } else if (nome === "foto") {
+    } else if (nome === "foto" || nome === "touro-foto") {
+      var idFoto = form.getAttribute("data-id");
       var arquivo = dados.get("arquivo");
-      if (!arquivo || !arquivo.size) throw new Error("Escolha a foto.");
-      var blob = await Foto.arquivoParaWebp(arquivo, dados.get("posicao"));
-      var caminho = Api.caminhoFoto(orgId, form.getAttribute("data-id"));
-      await Api.enviarFoto(supabase, caminho, blob);
-      await Api.salvarAnimal(supabase, {
-        id: form.getAttribute("data-id"),
-        foto: caminho,
-        fotoPosicao: Foto.posicaoCss(dados.get("posicao")),
-      }, false);
-      aviso = "Foto enviada.";
+      var posicao = Foto.textoEnquadramento(dados.get("x"), dados.get("y"), dados.get("z"));
+      var mudanca = { id: idFoto, fotoPosicao: posicao };
+      var touroAtual = (caderno && caderno.touros && caderno.touros[idFoto]) || null;
+      if (nome === "touro-foto" && touroAtual) {
+        mudanca.nome = touroAtual.nome;
+        mudanca.raca = touroAtual.raca || "";
+        mudanca.registro = touroAtual.registro || "";
+        mudanca.central = touroAtual.central || "";
+        mudanca.foto = touroAtual.foto || "";
+      }
+      if (arquivo && arquivo.size) {
+        var blob = await Foto.arquivoParaWebp(arquivo, dados.get("y"));
+        var caminho = nome === "touro-foto" ? Api.caminhoFotoTouro(orgId, idFoto) : Api.caminhoFoto(orgId, idFoto);
+        await Api.enviarFoto(supabase, caminho, blob);
+        mudanca.foto = caminho;
+      } else if (nome === "foto" && !(acharAnimal(idFoto) && acharAnimal(idFoto).foto)) {
+        throw new Error("Escolha a foto.");
+      } else if (nome === "touro-foto" && (!touroAtual || !touroAtual.foto)) {
+        throw new Error("Escolha a foto.");
+      }
+      if (nome === "touro-foto") await Api.salvarTouro(supabase, mudanca);
+      else await Api.salvarAnimal(supabase, mudanca, false);
+      aviso = arquivo && arquivo.size ? "Foto enviada." : "Enquadramento salvo.";
       await recarregar();
     } else if (nome === "repro") {
       await salvarRepro(form, dados);
@@ -1472,6 +1538,14 @@ document.addEventListener("click", function (evento) {
     return;
   }
   var acao = botao.getAttribute("data-acao");
+  if (acao === "segurar") return;
+  if (acao === "ampliar") {
+    ui.ampliar = {
+      caminho: botao.getAttribute("data-foto-caminho") || "",
+      posicao: botao.getAttribute("data-foto-posicao") || "",
+    };
+  }
+  if (acao === "fechar-foto") ui.ampliar = null;
   if (acao === "menu") menuAberto = !menuAberto;
   if (acao === "avisos") location.hash = "#calendario";
   if (acao === "editar-peso") ui.pesoId = botao.getAttribute("data-id");
@@ -1524,6 +1598,7 @@ document.addEventListener("change", function (evento) {
   if (alvo.type === "file" || alvo.type === "range") return;
   // A tela de entrada perde o foco antes do envio. Redesenhar aqui apaga o formulário e o navegador cancela a entrada.
   if (alvo.closest && alvo.closest("#entrada")) return;
+  if (alvo.closest && alvo.closest("[data-form=foto], [data-form=touro-foto]")) return;
   if (alvo.hasAttribute("data-busca")) return;
   if (alvo.hasAttribute("data-grupo")) {
     ui.grupo = alvo.value;
@@ -1538,7 +1613,19 @@ document.addEventListener("change", function (evento) {
   render();
 });
 
+function atualizarPrevia(form) {
+  var img = form.querySelector("[data-previa]");
+  if (!img) return;
+  var texto = Foto.textoEnquadramento(form.x.value, form.y.value, form.z.value);
+  img.setAttribute("style", Foto.estiloEnquadramento(texto));
+}
+
 document.addEventListener("input", function (evento) {
+  var formFoto = evento.target.closest && evento.target.closest("[data-form=foto], [data-form=touro-foto]");
+  if (formFoto && (evento.target.name === "x" || evento.target.name === "y" || evento.target.name === "z")) {
+    atualizarPrevia(formFoto);
+    return;
+  }
   if (evento.target.hasAttribute("data-busca")) {
     ui.busca = evento.target.value;
     var pos = evento.target.selectionStart;
@@ -1560,6 +1647,30 @@ document.addEventListener("click", function (evento) {
   grupo.forEach(function (botao) { botao.setAttribute("aria-pressed", "false"); botao.classList.remove("ativo"); });
   (animal || tipo).setAttribute("aria-pressed", "true");
   (animal || tipo).classList.add("ativo");
+});
+
+document.addEventListener("change", function (evento) {
+  var arquivo = evento.target;
+  if (!arquivo.hasAttribute || !arquivo.hasAttribute("data-previa-arquivo") || !arquivo.files || !arquivo.files[0]) return;
+  var img = arquivo.form && arquivo.form.querySelector("[data-previa]");
+  if (!img) return;
+  img.hidden = false;
+  img.src = URL.createObjectURL(arquivo.files[0]);
+  var espera = img.closest(".moldura") && img.closest(".moldura").querySelector(".foto-espera");
+  if (espera) espera.hidden = true;
+});
+
+document.addEventListener("keydown", function (evento) {
+  if (evento.key !== "Escape") return;
+  if (ui.ampliar) {
+    ui.ampliar = null;
+    render();
+    return;
+  }
+  if (menuAberto) {
+    menuAberto = false;
+    render();
+  }
 });
 
 window.addEventListener("hashchange", render);
