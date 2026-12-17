@@ -349,6 +349,8 @@ assert(curvaFonte.includes(">kg<") && curvaFonte.includes(" d</text>") && css.in
 const ficha = app.slice(app.indexOf("function htmlAnimal"), app.indexOf("function htmlFotoAnimal"));
 assert(ficha.includes("ficha-topo") && ficha.includes('data-testid="detalhe"') && ficha.includes("statusDe(animal)"), "ficha com cabeçalho");
 assert(app.includes('class="touro-mini"') && css.includes("width: 64px") && css.includes("height: 64px"), "touro com miniatura");
+assert(app.includes("evento-secagem") && app.includes("evento-conferencia") && app.includes("calendario-lista"), "calendário com tipo escrito");
+assert(css.includes(".calendario { display: none; }") && css.includes(".calendario-lista { display: block; }"), "mês vira lista no telefone");
 assert(app.includes("ficha-grade") && css.includes(".ficha-grade"), "dados da ficha em grade");
 assert(painel.includes("Produção do dia") && painel.includes("class=\"composicao\""), "quatro números e composição em linha");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");

@@ -767,31 +767,41 @@ function htmlCalendario() {
     '<button type="button" class="botao secundario" data-acao="cal-modo" data-modo="dia">Dia</button></div>' + corpo + "</section>";
 }
 
+function itemCalendario(classe, texto) {
+  return { classe: classe, texto: texto };
+}
+
 function itensDoDia(iso) {
   var lista = [];
   eventos().forEach(function (evento) {
     if (evento.data !== iso) return;
-    var tipo = evento.tipo;
-    if (evento.subtipo === "servico") tipo = "serviço";
-    if (evento.tipo === "observacao" && evento.rotulo && evento.rotulo.indexOf("Diagnóstico") === 0) tipo = "diagnóstico";
-    if (evento.tipo === "pesagem_leite" || evento.tipo === "pesagem_peso") tipo = "pesagem";
-    lista.push(tipo + " · " + nomeAnimal(evento.animal_id));
+    var classe = "evento-nota";
+    var nome = "observação";
+    if (evento.tipo === "parto") { classe = "evento-parto"; nome = "parto"; }
+    else if (evento.tipo === "cio") { classe = "evento-cio"; nome = "cio"; }
+    else if (evento.tipo === "ia" && evento.subtipo === "servico") { classe = "evento-servico"; nome = "serviço"; }
+    else if (evento.tipo === "ia") { classe = "evento-ia"; nome = "IA"; }
+    else if (evento.tipo === "observacao" && evento.rotulo && evento.rotulo.indexOf("Diagnóstico") === 0) { classe = "evento-diagnostico"; nome = "diagnóstico"; }
+    else if (evento.tipo === "pesagem_leite" || evento.tipo === "pesagem_peso") { classe = "evento-pesagem"; nome = "pesagem"; }
+    lista.push(itemCalendario(classe, nome + " · " + nomeAnimal(evento.animal_id)));
   });
   animais().forEach(function (animal) {
     var datas = C.datasReprodutivas(animal, new Date());
     if (!datas) return;
-    if (C.paraISO(datas.parto) === iso) lista.push("parto previsto · " + animal.nome);
-    if (C.paraISO(datas.secagem) === iso) lista.push("secagem · " + animal.nome);
-    if (C.paraISO(datas.retorno) === iso) lista.push("conferência IA+21 · " + animal.nome);
+    if (C.paraISO(datas.parto) === iso) lista.push(itemCalendario("evento-parto", "parto previsto · " + animal.nome));
+    if (C.paraISO(datas.secagem) === iso) lista.push(itemCalendario("evento-secagem", "secagem · " + animal.nome));
+    if (C.paraISO(datas.retorno) === iso) lista.push(itemCalendario("evento-conferencia", "conferência IA+21 · " + animal.nome));
   });
   return lista;
 }
 
+function htmlEvento(item) {
+  return '<div class="evento ' + item.classe + '">' + esc(item.texto) + "</div>";
+}
+
 function htmlDia(iso) {
   var itens = itensDoDia(iso);
-  return "<h2>" + esc(C.formatarData(iso)) + "</h2>" + (itens.length ? "<ul>" + itens.map(function (item) {
-    return "<li>" + esc(item) + "</li>";
-  }).join("") + "</ul>" : '<p class="em-aberto">em aberto</p>');
+  return "<h2>" + esc(C.formatarData(iso)) + "</h2>" + (itens.length ? itens.map(htmlEvento).join("") : '<p class="em-aberto">em aberto</p>');
 }
 
 function htmlSemana(base) {
@@ -811,18 +821,24 @@ function htmlMes(base) {
   var mes = base.getMonth();
   var primeiro = new Date(ano, mes, 1);
   var grade = [];
+  var lista = [];
   var cursor = new Date(primeiro);
   cursor.setDate(1 - primeiro.getDay());
   for (var i = 0; i < 42; i += 1) {
     var iso = isoHoje(cursor);
     var itens = itensDoDia(iso);
-    grade.push('<div class="dia' + (cursor.getMonth() === mes ? "" : " fora") + (iso === isoHoje(new Date()) ? " hoje" : "") + '">' +
+    var noMes = cursor.getMonth() === mes;
+    grade.push('<div class="dia' + (noMes ? "" : " fora") + (iso === isoHoje(new Date()) ? " hoje" : "") + '">' +
       '<button type="button" data-acao="cal-dia" data-dia="' + iso + '">' + cursor.getDate() + "</button>" +
-      itens.slice(0, 3).map(function (item) { return "<div>" + esc(item) + "</div>"; }).join("") +
+      itens.slice(0, 3).map(htmlEvento).join("") +
       "</div>");
+    if (noMes && itens.length) {
+      lista.push('<article class="dia"><h3>' + esc(C.formatarData(iso)) + "</h3>" + itens.map(htmlEvento).join("") + "</article>");
+    }
     cursor.setDate(cursor.getDate() + 1);
   }
-  return '<div class="calendario">' + grade.join("") + "</div>";
+  return '<div class="calendario">' + grade.join("") + '</div><div class="calendario-lista">' +
+    (lista.length ? lista.join("") : '<p class="em-aberto">em aberto</p>') + "</div>";
 }
 
 function linhasRelatorio() {

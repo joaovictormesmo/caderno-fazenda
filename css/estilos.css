@@ -222,6 +222,13 @@ td:has(.touro-mini) { height: auto; }
 .no small { display: block; color: var(--cinza); font-size: var(--tipo-13); }
 .nivel { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--espaco-8); margin-bottom: var(--espaco-8); }
 .calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--espaco-4); }
+.calendario-lista { display: none; }
+.evento { margin-top: 2px; padding: 2px 4px; border-left: 4px solid var(--verde); color: var(--tinta); background: var(--branco); }
+.evento-secagem, .evento-conferencia { border-left-color: var(--terracota); }
+.evento-ia, .evento-servico { border-left-color: var(--oliva); }
+.evento-cio, .evento-nota { border-left-color: var(--cinza); }
+.evento-pesagem { border-left-color: var(--verde-2); }
+.evento-diagnostico { border-left-color: var(--alerta); }
 .dia { min-height: 88px; background: white; border: 1px solid var(--linha); padding: var(--espaco-4); font-size: var(--tipo-13); }
 .dia.hoje { outline: 1px solid var(--terracota); }
 .aviso-pagina { background: var(--branco); border: 1px solid var(--linha); border-radius: var(--raio-controle); padding: var(--espaco-12); }
@@ -256,6 +263,8 @@ td:has(.touro-mini) { height: auto; }
 }
 @media (max-width: 800px) {
   .casca { grid-template-columns: 1fr; }
+  .calendario { display: none; }
+  .calendario-lista { display: block; }
   .menu {
     display: none;
     position: fixed;
