@@ -491,10 +491,13 @@ function htmlAnimal(rota) {
     return '<a href="#animal/' + esc(animal.id) + "/" + aba + '"' + (rota.aba === aba ? ' class="ativo"' : "") + ">" + nomes[aba] + "</a>";
   }).join("");
   return '<article data-testid="detalhe">' +
-    '<div class="acoes"><a href="#rebanho">Rebanho</a>' +
+    '<header class="ficha-topo">' +
+    htmlFotoAnimal(animal) +
+    "<div><h2>" + esc(animal.nome) + "</h2><p>" + esc(statusDe(animal)) + "</p></div>" +
+    '<div class="acoes"><a class="botao secundario" href="#rebanho">Rebanho</a>' +
     '<button type="button" class="botao" data-acao="pdf" data-id="' + esc(animal.id) + '">Baixar PDF</button>' +
     (podeLancar() ? '<a class="botao secundario" href="#animal/' + esc(animal.id) + '/cadastro">Editar</a>' : "") +
-    "</div>" + htmlFotoAnimal(animal) + "<h2>" + esc(animal.nome) + "</h2>" +
+    "</div></header>" +
     '<nav class="abas">' + nav + "</nav>" + mioloAnimal(animal, rota.aba) + "</article>";
 }
 
@@ -512,10 +515,15 @@ function mioloAnimal(animal, aba) {
   if (aba === "historico") return htmlHistorico(animal) + htmlAuditoriaAnimal(animal.id);
   if (aba === "observacoes") return "<p>" + esc(animal.observacoes || "em aberto") + "</p>" + (podeLancar() ? htmlFormObs(animal.id) : "");
   var dl = C.diasEmLactacao(animal, new Date());
-  return "<dl><dt>Categoria</dt><dd>" + esc(animal.categoria || "em aberto") + "</dd>" +
-    "<dt>Situação</dt><dd>" + esc(statusDe(animal)) + "</dd>" +
-    "<dt>Persistência (última/pico)</dt><dd>" + esc(textoPersistencia(animal)) + "</dd>" +
-    "<dt>Dias em lactação</dt><dd>" + (dl && dl.tipo === "lactacao" ? esc(String(dl.dias)) : "em aberto") + "</dd></dl>" +
+  function celula(rotulo, valor) {
+    return "<div><span>" + esc(rotulo) + "</span><strong>" + esc(valor || "em aberto") + "</strong></div>";
+  }
+  return '<div class="ficha-grade">' +
+    celula("Categoria", animal.categoria) +
+    celula("Situação", statusDe(animal)) +
+    celula("Persistência (última/pico)", textoPersistencia(animal)) +
+    celula("Dias em lactação", dl && dl.tipo === "lactacao" ? String(dl.dias) : "") +
+    "</div>" +
     '<p class="nota">' + esc(NOTA_INDICADORES) + "</p>";
 }
 
