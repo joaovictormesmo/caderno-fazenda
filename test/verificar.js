@@ -340,6 +340,11 @@ assert(topo.includes("data-busca") && topo.includes('data-acao="avisos"') && top
 assert(topo.indexOf("data-sair") > topo.indexOf("menu-usuario") && topo.includes("nomePapel(papel)"), "conta fica no menu da pessoa");
 const menuLateral = app.slice(app.indexOf("function icone"), app.indexOf("function cartaoNumero"));
 assert(menuLateral.includes('["Rebanho"') && menuLateral.includes('["Produção"') && menuLateral.includes('["Gestão"') && menuLateral.includes("<svg"), "menu com grupos e ícones");
+const regrasIcone = css.match(/[^{}]*\.icone[^{}]*\{[^}]*\}/g) || [];
+assert(regrasIcone.length > 0 && regrasIcone.every(function (regra) {
+  return !/display:\s*none|visibility:\s*hidden|opacity:\s*0|width:\s*0|height:\s*0|font-size:\s*0/.test(regra);
+}) && !/\.menu[^{}]*svg[^{}]*\{[^}]*display:\s*none/.test(css), "o css do menu não esconde .icone");
+assert(menuLateral.includes('class="icone"') && menuLateral.includes('width="20"') && menuLateral.includes('height="20"') && menuLateral.includes('stroke="currentColor"') && /\.menu a\s*\{[^}]*color:\s*white[^}]*display:\s*flex[^}]*align-items:\s*center/.test(css), "ícone de 20px, claro e alinhado ao rótulo");
 assert(menuLateral.indexOf('["calendario"') > menuLateral.indexOf('["Produção"') && menuLateral.indexOf('["calendario"') < menuLateral.indexOf('["Gestão"'), "calendário fica em produção");
 assert(app.includes('aria-controls="menu-lateral"') && app.includes('class="vela"') && css.includes(".casca.menu-aberto .menu"), "gaveta no telefone");
 const painel = app.slice(app.indexOf("function htmlPainel"), app.indexOf("function listaAvisos"));
