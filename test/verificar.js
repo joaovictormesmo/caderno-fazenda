@@ -472,8 +472,61 @@ const diaHoje = new Date(2026, 11, 10);
 const painelPartos = Hoje.partos(calc, dados.animais, diaHoje);
 assert(painelPartos.length > 0 && painelPartos[0].dias >= 0, "partos previstos usam o cálculo");
 assert(Hoje.secagens(calc, [], diaHoje).length === 0, "secagem sem dados");
+const diaSeca = new Date(2026, 11, 17);
+const secaDiscreta = Hoje.secagens(calc, dados.animais, diaSeca).find((item) => item.id === "discreta");
+assert(secaDiscreta && secaDiscreta.dias === 3 && secaDiscreta.data === "20/12/2026", "Discreta seca em 3 dias");
+assert(secaDiscreta.dias <= 14 && secaDiscreta.dias <= 30, "Discreta passa no aviso de 14 e no painel de 30");
+const atrasada = Hoje.secagens(calc, [{
+  id: "teste-seca",
+  nome: "Teste",
+  grupo: "vacas",
+  categoria: "Vaca prenhe",
+  gestacaoAtual: true,
+  dataIA: "2026-04-25",
+}], diaSeca)[0];
+assert(atrasada && atrasada.atrasada && atrasada.dias === 0 && atrasada.data === "01/12/2026", "secagem vencida continua sem dia negativo");
+assert(String(atrasada.dias).indexOf("-") === -1 && !JSON.stringify(atrasada).includes("-16"), "sem contagem negativa");
+assert(Hoje.htmlHoje(calc, [{
+  id: "teste-seca",
+  nome: "Teste",
+  grupo: "vacas",
+  categoria: "Vaca prenhe",
+  gestacaoAtual: true,
+  dataIA: "2026-04-25",
+}], diaSeca).includes("secar 01/12/2026"), "rótulo secar na data");
+assert(!Hoje.secagens(calc, dados.animais, new Date(2027, 1, 23)).some((item) => item.id === "discreta"), "sem secagem depois do parto");
+assert(app.includes("item.atrasada || item.dias <= limite") && app.includes('"secar " + item.data'), "avisos tratam a secagem vencida");
+const fonteBarras = app.slice(app.indexOf("function barras"), app.indexOf("function linhaCurva"));
+const barras = new Function("esc", fonteBarras + "\nreturn barras;")(function (valor) {
+  return String(valor == null ? "" : valor).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+});
+const htmlBarras = barras([["Vacas", 2], ["Bois", 9]]);
+assert(!fonteBarras.includes("<svg") && !fonteBarras.includes("viewBox") && !htmlBarras.includes("<svg") && !htmlBarras.includes("viewBox"), "barras sem svg");
+assert(htmlBarras.includes('role="img"') && htmlBarras.includes("aria-label") && htmlBarras.includes("Bois") && htmlBarras.includes(">9<"), "maior valor da barra fica visível");
+assert(css.includes(".barras") && css.includes(".barra-trilho") && css.includes("height: 14px") && css.includes("font-size: 14px") && css.includes("font-size: 13px"), "tamanho das barras");
+assert(css.includes(".grafico"), "curva continua com a classe grafico");
 assert(Hoje.htmlHoje(calc, [], diaHoje).includes("em aberto"), "hoje em aberto");
+assert(Hoje.mesAnoBr("2026-12") === "dez/2026" && Hoje.mesAnoBr("2026-01") === "jan/2026" && Hoje.mesAnoBr("") === "", "mês em português");
+const trechoAtividade = app.slice(app.indexOf("var meses = {}"), app.indexOf("var persistencias"));
+assert(trechoAtividade.includes("mesAnoBr(chave)") && !trechoAtividade.includes("return [chave, meses[chave]]"), "histórico não usa aaaa-mm como rótulo");
+const trechoRelatorio = app.slice(app.indexOf("function linhasRelatorio"), app.indexOf("function htmlRelatorios"));
+assert(trechoRelatorio.includes("formatarData(C.paraISO(datas.parto))") && trechoRelatorio.includes("formatarData(C.paraISO(datas.secagem))") && trechoRelatorio.includes("formatarData(C.paraISO(datas.retorno))"), "relatório de reprodução em dd/mm/aaaa");
+assert(trechoRelatorio.includes("formatarData(item.data)"), "pesagem e histórico formatam a data");
+assert(!/\d{4}-\d{2}-\d{2}/.test(trechoRelatorio), "linhas do relatório sem data iso");
+assert(app.includes('type="date"'), "campos de data continuam nativos");
 assert(Rotas.rota("#animal/discreta/editar").tipo === "editar" && Rotas.rota("#novo").tipo === "novo", "rotas de edição");
+const linkConsulta = Rotas.lerLinkEntrada("?error_code=otp_expired", "");
+const linkHash = Rotas.lerLinkEntrada("", "#error=access_denied");
+const linkLimpo = Rotas.lerLinkEntrada("", "");
+const linkCalendario = Rotas.lerLinkEntrada("", "#calendario");
+const linkComRota = Rotas.lerLinkEntrada("?error_code=otp_expired", "#calendario");
+assert(linkConsulta.expirado && linkConsulta.hash === "", "erro na consulta");
+assert(linkHash.expirado && linkHash.hash === "", "erro no hash");
+assert(!linkLimpo.expirado, "sem erro de link");
+assert(!linkCalendario.expirado && linkCalendario.hash === "#calendario", "calendário não é erro");
+assert(linkComRota.expirado && linkComRota.hash === "#calendario", "rota real sobrevive ao link expirado");
+assert(app.includes("history.replaceState") && app.includes('role="alert"') && app.includes("Reenviar link"), "entrada limpa o link expirado");
+assert(app.includes('alvo.closest && alvo.closest("#entrada")'), "entrada continua sem redesenhar no envio");
 assert(Rotas.rota("#visao").grupo === "visao" && Rotas.rota("#lancar").tipo === "lancar", "rotas conhecidas");
 assert(Cadastro.idDeNome("Solução") === "solucao" && Cadastro.idDeNome("") === "", "identificador do nome");
 let fotoPasso = Foto.proximaTentativa(200 * 1024, 0.8, 1200);

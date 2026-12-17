@@ -142,6 +142,18 @@ th { font-size: 0.78rem; color: var(--cinza); font-weight: 500; }
 .aviso-pagina { background: #f8efe8; border: 1px solid #e7d2c6; padding: 10px 12px; }
 .dialogo { border: 1px solid var(--alerta); padding: 12px; background: white; }
 .grafico { width: 100%; height: auto; }
+.barras { display: grid; gap: 8px; }
+.barra-linha {
+  display: grid;
+  grid-template-columns: minmax(7rem, 34%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.barra-nome { line-height: 1.2; }
+.barra-trilho { display: block; height: 14px; background: #e7e2d8; }
+.barra-preenchimento { display: block; height: 14px; background: var(--verde); }
+.barra-numero { font-size: 13px; white-space: nowrap; }
 .foto-animal { width: 120px; height: 150px; object-fit: cover; background: var(--areia); }
 .conexao.off { color: var(--alerta); }
 
@@ -154,6 +166,7 @@ th { font-size: 0.78rem; color: var(--cinza); font-weight: 500; }
   .menu { display: none; grid-row: auto; }
   .casca.menu-aberto .menu { display: flex; }
   .menu-botao { display: inline-flex; }
+  .barra-linha { font-size: 13px; grid-template-columns: minmax(5.5rem, 40%) minmax(0, 1fr) auto; }
   .topo { flex-wrap: wrap; }
   .topo .busca { max-width: none; flex: 1 1 100%; }
 }

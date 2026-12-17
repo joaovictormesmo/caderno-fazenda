@@ -32,6 +32,7 @@ var membros = [];
 var auditoria = [];
 var erro = "";
 var aviso = "";
+var linkExpirado = false;
 var online = navigator.onLine;
 var menuAberto = false;
 var ui = {
@@ -176,24 +177,26 @@ function mediaUltimas() {
 function proximos(limite) {
   var hoje = new Date();
   var partos = window.CadernoHoje.partos(C, animais(), hoje).filter(function (item) { return item.dias <= limite; });
-  var secagens = window.CadernoHoje.secagens(C, animais(), hoje).filter(function (item) { return item.dias <= limite; });
+  var secagens = window.CadernoHoje.secagens(C, animais(), hoje).filter(function (item) {
+    return item.atrasada || item.dias <= limite;
+  });
   var retornos = window.CadernoHoje.retornos(C, animais(), hoje).filter(function (item) { return item.falta <= limite; });
   return { partos: partos, secagens: secagens, retornos: retornos };
 }
 
 function barras(pares) {
   var maximo = 1;
-  pares.forEach(function (par) { if (par[1] > maximo) maximo = par[1]; });
-  var largura = 320;
-  var altura = pares.length * 28 + 8;
-  var corpo = pares.map(function (par, indice) {
-    var y = 8 + indice * 28;
-    var w = Math.max(2, Math.round((par[1] / maximo) * 180));
-    return '<text x="0" y="' + (y + 14) + '" font-size="12">' + esc(par[0]) + '</text>' +
-      '<rect x="130" y="' + y + '" width="' + w + '" height="16" fill="#1f3d32"></rect>' +
-      '<text x="' + (136 + w) + '" y="' + (y + 13) + '" font-size="12">' + esc(String(par[1])) + "</text>";
+  pares.forEach(function (par) { if (Number(par[1]) > maximo) maximo = Number(par[1]); });
+  var linhas = pares.map(function (par) {
+    var valor = Number(par[1]) || 0;
+    var pct = Math.max(0, Math.round((valor / maximo) * 1000) / 10);
+    return '<div class="barra-linha">' +
+      '<span class="barra-nome">' + esc(par[0]) + "</span>" +
+      '<span class="barra-trilho"><span class="barra-preenchimento" style="width:' + pct + '%"></span></span>' +
+      '<span class="barra-numero">' + esc(String(par[1])) + "</span></div>";
   }).join("");
-  return '<svg class="grafico" viewBox="0 0 ' + largura + " " + altura + '" role="img">' + corpo + "</svg>";
+  var rotulo = pares.map(function (par) { return par[0] + " " + par[1]; }).join(", ");
+  return '<div class="barras" role="img" aria-label="' + esc(rotulo) + '">' + linhas + "</div>";
 }
 
 function linhaCurva(animal) {
@@ -236,10 +239,11 @@ function htmlLogin() {
     "<h1>" + esc(m.nome || "Caderno") + "</h1>" +
     '<p class="frase">' + esc(m.frase || "") + "</p>" +
     "<p>Proprietário</p><p class=\"dono\">" + esc(m.proprietario || "em aberto") + "</p>" +
+    (linkExpirado ? '<p role="alert">Este link de entrada expirou ou já foi usado. Peça um novo link abaixo.</p>' : "") +
     '<form data-form="entrar">' +
     '<label for="entrar-email">E-mail</label>' +
     '<input id="entrar-email" class="campo" type="email" name="email" autocomplete="email" required>' +
-    '<button class="botao" type="submit" data-entrar>Enviar link</button>' +
+    '<button class="botao" type="submit" data-entrar>' + (linkExpirado ? "Reenviar link" : "Enviar link") + "</button>" +
     (aviso ? '<p role="status">' + esc(aviso) + "</p>" : "") +
     "</form></section></main>";
 }
@@ -300,7 +304,9 @@ function htmlPainel() {
     var chave = evento.data.slice(0, 7);
     meses[chave] = (meses[chave] || 0) + 1;
   });
-  var atividade = Object.keys(meses).sort().map(function (chave) { return [chave, meses[chave]]; });
+  var atividade = Object.keys(meses).sort().map(function (chave) {
+    return [window.CadernoHoje.mesAnoBr(chave), meses[chave]];
+  });
   var persistencias = animais().map(function (animal) {
     return [animal.nome, textoPersistencia(animal), animal.id];
   }).filter(function (item) { return item[1] !== "em aberto"; });
@@ -344,7 +350,8 @@ function htmlPainel() {
 function listaAvisos(lista, campo) {
   if (!lista.length) return '<p class="em-aberto">em aberto</p>';
   return "<ul>" + lista.map(function (item) {
-    return '<li><a href="#animal/' + esc(item.id) + '">' + esc(item.nome) + "</a> " + esc(item.data) + " · " + esc(item[campo]) + " dias</li>";
+    var texto = item.atrasada ? "secar " + item.data : item.data + " · " + item[campo] + " dias";
+    return '<li><a href="#animal/' + esc(item.id) + '">' + esc(item.nome) + "</a> " + esc(texto) + "</li>";
   }).join("") + "</ul>";
 }
 
@@ -780,7 +787,7 @@ function linhasRelatorio() {
   if (tipo === "reproducao") {
     return { titulo: "Reprodução", colunas: ["Nome", "Situação", "Parto", "Secagem", "IA+21"], linhas: lista.map(function (animal) {
       var datas = C.datasReprodutivas(animal, new Date());
-      return [animal.nome, statusDe(animal), datas ? C.paraISO(datas.parto) : "em aberto", datas ? C.paraISO(datas.secagem) : "em aberto", datas ? C.paraISO(datas.retorno) : "em aberto"];
+      return [animal.nome, statusDe(animal), datas ? C.formatarData(C.paraISO(datas.parto)) : "em aberto", datas ? C.formatarData(C.paraISO(datas.secagem)) : "em aberto", datas ? C.formatarData(C.paraISO(datas.retorno)) : "em aberto"];
     }) };
   }
   if (tipo === "producao") {
@@ -801,7 +808,7 @@ function linhasRelatorio() {
     lista.forEach(function (animal) {
       ((animal.leite && animal.leite.pesagens) || []).forEach(function (item) {
         if (item.data && !noPeriodo(item.data)) return;
-        linhas.push([animal.nome, item.data || "sem data", numeroPt(item.kgDia), item.data ? "pesagem" : "sem data"]);
+        linhas.push([animal.nome, item.data ? C.formatarData(item.data) : "sem data", numeroPt(item.kgDia), item.data ? "pesagem" : "sem data"]);
       });
     });
     return { titulo: "Pesagens", colunas: ["Animal", "Data", "Kg", "Origem"], linhas: linhas };
@@ -809,7 +816,7 @@ function linhasRelatorio() {
   var historico = [];
   lista.forEach(function (animal) {
     (animal.historico || []).forEach(function (item) {
-      historico.push([animal.nome, item.tipo, item.data || "em aberto", item.touro || ""]);
+      historico.push([animal.nome, item.tipo, item.data ? C.formatarData(item.data) : "em aberto", item.touro || ""]);
     });
   });
   return { titulo: "Histórico", colunas: ["Animal", "Tipo", "Data", "Touro"], linhas: historico };
@@ -1479,6 +1486,11 @@ window.addEventListener("online", function () { online = true; render(); });
 window.addEventListener("offline", function () { online = false; render(); });
 
 async function iniciar() {
+  var entrada = window.CadernoRotas.lerLinkEntrada(location.search, location.hash);
+  if (entrada.expirado) {
+    linkExpirado = true;
+    history.replaceState(null, "", location.pathname + (entrada.hash || ""));
+  }
   var config = window.CADERNO_CONFIG || {};
   if (!config.SUPABASE_URL || !config.ANON_KEY) {
     erro = "Falta a configuração do caderno.";
