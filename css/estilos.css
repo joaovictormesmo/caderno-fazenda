@@ -226,6 +226,8 @@ th.num, td.num { text-align: right; }
 .aviso-pagina { background: var(--branco); border: 1px solid var(--linha); border-radius: var(--raio-controle); padding: var(--espaco-12); }
 .dialogo { border: 1px solid var(--alerta); border-radius: var(--raio-cartao); box-shadow: var(--sombra-2); padding: var(--espaco-12); background: white; }
 .grafico { width: 100%; height: auto; }
+.curvas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--espaco-12); }
+.curva-item h3 { margin: 0 0 var(--espaco-4); font-size: var(--tipo-16); }
 .barras { display: grid; gap: var(--espaco-8); }
 .barra-linha {
   display: grid;

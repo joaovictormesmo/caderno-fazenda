@@ -344,6 +344,8 @@ assert(menuLateral.indexOf('["calendario"') > menuLateral.indexOf('["Produção"
 assert(app.includes('aria-controls="menu-lateral"') && app.includes('class="vela"') && css.includes(".casca.menu-aberto .menu"), "gaveta no telefone");
 const painel = app.slice(app.indexOf("function htmlPainel"), app.indexOf("function listaAvisos"));
 assert(painel.indexOf("O que fazer agora") < painel.indexOf("Em lactação") && painel.includes("Conferência IA+21") && painel.includes("avisos.retornos"), "painel começa pelo que fazer agora");
+const curvaFonte = app.slice(app.indexOf("function linhaCurva"), app.indexOf("function lerRota"));
+assert(curvaFonte.includes(">kg<") && curvaFonte.includes(" d</text>") && css.includes(".curvas"), "curva com eixos e grade");
 assert(painel.includes("Produção do dia") && painel.includes("class=\"composicao\""), "quatro números e composição em linha");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");
 assert(html.includes("Rebanho Santa Terezinha") && html.includes('id="entrada"'), "entrada com a marca");

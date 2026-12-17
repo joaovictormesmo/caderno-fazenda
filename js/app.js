@@ -209,12 +209,20 @@ function linhaCurva(animal) {
     if (ponto.kg > maxKg) maxKg = ponto.kg;
     if (ponto.dl > maxDl) maxDl = ponto.dl;
   });
+  var x0 = 40;
+  var y0 = 100;
   var d = pontos.map(function (ponto) {
-    var x = 20 + (ponto.dl / maxDl) * 260;
-    var y = 90 - (ponto.kg / maxKg) * 70;
+    var x = x0 + (ponto.dl / maxDl) * 250;
+    var y = y0 - (ponto.kg / maxKg) * 80;
     return x + "," + y;
   }).join(" ");
-  return '<svg class="grafico" viewBox="0 0 300 100" role="img" aria-label="Curva de ' + esc(animal.nome) + '">' +
+  return '<svg class="grafico" viewBox="0 0 320 130" role="img" aria-label="Curva de ' + esc(animal.nome) + ', dias e kg">' +
+    '<line x1="' + x0 + '" y1="16" x2="' + x0 + '" y2="' + y0 + '" stroke="#5c6560"></line>' +
+    '<line x1="' + x0 + '" y1="' + y0 + '" x2="300" y2="' + y0 + '" stroke="#5c6560"></line>' +
+    '<text x="6" y="18" fill="#1c2420" font-size="11">kg</text>' +
+    '<text x="46" y="18" fill="#1c2420" font-size="11">' + esc(String(Math.round(maxKg))) + "</text>" +
+    '<text x="46" y="114" fill="#1c2420" font-size="11">0</text>' +
+    '<text x="250" y="118" fill="#1c2420" font-size="11">' + esc(String(Math.round(maxDl))) + " d</text>" +
     '<polyline fill="none" stroke="#1f3d32" stroke-width="2" points="' + d + '"></polyline></svg>';
 }
 
@@ -392,7 +400,8 @@ function htmlCurvas() {
     if (!svg) return "";
     return "<h3>" + esc(animal.nome) + "</h3>" + svg;
   }).join("");
-  return blocos || '<p class="em-aberto">em aberto</p>';
+  if (!blocos) return '<p class="em-aberto">em aberto</p>';
+  return '<div class="curvas">' + blocos.replace(/<h3>/g, '<article class="curva-item"><h3>').replace(/<\/svg>/g, "</svg></article>") + "</div>";
 }
 
 function animaisVisiveis() {
