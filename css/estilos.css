@@ -71,7 +71,7 @@ img { max-width: 100%; }
 }
 .login-cartao { position: relative; }
 .login-cartao {
-  width: min(420px, 100%);
+  width: min(480px, 100%);
   background: var(--branco);
   border: 1px solid var(--linha);
   border-radius: var(--raio-cartao);
@@ -83,8 +83,19 @@ img { max-width: 100%; }
 .login-cartao .dono { margin: var(--espaco-12) 0 var(--espaco-16); }
 .login form { display: grid; gap: var(--espaco-8); }
 
-.campo, select.campo, textarea.campo {
+form {
+  display: grid;
+  gap: var(--espaco-8);
+  max-width: 480px;
+}
+form label {
+  display: grid;
+  gap: var(--espaco-4);
+  font-size: var(--tipo-14);
+}
+.campo, select.campo, textarea.campo, input.toque, select.toque, textarea.toque {
   width: 100%;
+  max-width: 480px;
   min-height: 44px;
   border: 1px solid var(--linha);
   background: var(--branco);

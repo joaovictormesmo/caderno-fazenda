@@ -392,7 +392,7 @@ function htmlRebanho(rota) {
   var fatia = lista.slice((ui.pagina - 1) * tamanho, ui.pagina * tamanho);
   var linhas = fatia.map(function (animal) {
     var peso = ui.pesoId === animal.id
-      ? '<form data-form="peso" data-id="' + esc(animal.id) + '"><input class="campo" name="kg" inputmode="decimal" required><input class="campo" type="date" name="data" value="' + isoHoje(new Date()) + '" required><button class="botao" type="submit">Salvar peso</button></form>'
+      ? '<form data-form="peso" data-id="' + esc(animal.id) + '"><label>Peso (kg)<input class="campo" name="kg" inputmode="decimal" required></label><label>Data<input class="campo" type="date" name="data" value="' + isoHoje(new Date()) + '" required></label><button class="botao" type="submit">Salvar peso</button></form>'
       : esc(animal.pesoKg == null ? "em aberto" : numeroPt(animal.pesoKg) + " kg") +
         (podeLancar() ? ' <button type="button" class="botao secundario" data-acao="editar-peso" data-id="' + esc(animal.id) + '">Peso</button>' : "");
     return "<tr><td><a href=\"#animal/" + esc(animal.id) + "\">" + esc(animal.nome) + "</a></td><td>" +
