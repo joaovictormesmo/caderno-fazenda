@@ -392,11 +392,11 @@ function htmlRebanho(rota) {
   var fatia = lista.slice((ui.pagina - 1) * tamanho, ui.pagina * tamanho);
   var linhas = fatia.map(function (animal) {
     var peso = ui.pesoId === animal.id
-      ? '<form data-form="peso" data-id="' + esc(animal.id) + '"><input class="campo" name="kg" inputmode="decimal" required><input class="campo" type="date" name="data" value="' + isoHoje(new Date()) + '" required><button class="botao" type="submit">Salvar peso</button></form>'
+      ? '<form data-form="peso" data-id="' + esc(animal.id) + '"><label>Peso (kg)<input class="campo" name="kg" inputmode="decimal" required></label><label>Data<input class="campo" type="date" name="data" value="' + isoHoje(new Date()) + '" required></label><button class="botao" type="submit">Salvar peso</button></form>'
       : esc(animal.pesoKg == null ? "em aberto" : numeroPt(animal.pesoKg) + " kg") +
         (podeLancar() ? ' <button type="button" class="botao secundario" data-acao="editar-peso" data-id="' + esc(animal.id) + '">Peso</button>' : "");
     return "<tr><td><a href=\"#animal/" + esc(animal.id) + "\">" + esc(animal.nome) + "</a></td><td>" +
-      esc(animal.grupo) + "</td><td>" + esc(statusDe(animal)) + "</td><td>" + peso + "</td><td>" +
+      esc(animal.grupo) + "</td><td>" + esc(statusDe(animal)) + '</td><td class="num">' + peso + '</td><td class="num">' +
       esc(textoPersistencia(animal)) + "</td></tr>";
   }).join("");
   return '<section data-testid="rebanho">' +
@@ -407,7 +407,7 @@ function htmlRebanho(rota) {
     }).join("") + "</select>" +
     '<select class="campo" data-ordem><option value="nome">Nome</option><option value="numero"' + (ui.ordem === "numero" ? " selected" : "") + '>Número</option><option value="grupo"' + (ui.ordem === "grupo" ? " selected" : "") + ">Grupo</option></select>" +
     "</div>" +
-    '<div class="tabela-wrap"><table><thead><tr><th>Animal</th><th>Grupo</th><th>Situação</th><th>Peso</th><th>Persistência (última/pico)</th></tr></thead><tbody>' +
+    '<div class="tabela-wrap"><table><thead><tr><th>Animal</th><th>Grupo</th><th>Situação</th><th class="num">Peso</th><th class="num">Persistência (última/pico)</th></tr></thead><tbody>' +
     (linhas || '<tr><td colspan="5">em aberto</td></tr>') +
     "</tbody></table></div>" +
     '<div class="paginas"><button type="button" class="botao secundario" data-acao="pagina" data-delta="-1">Anterior</button><span>' +
@@ -453,7 +453,7 @@ function htmlAnimal(rota) {
   return '<article data-testid="detalhe">' +
     '<div class="acoes"><a href="#rebanho">Rebanho</a>' +
     '<button type="button" class="botao" data-acao="pdf" data-id="' + esc(animal.id) + '">Baixar PDF</button>' +
-    (podeLancar() ? '<a href="#animal/' + esc(animal.id) + '/cadastro">Editar</a>' : "") +
+    (podeLancar() ? '<a class="botao secundario" href="#animal/' + esc(animal.id) + '/cadastro">Editar</a>' : "") +
     "</div>" + htmlFotoAnimal(animal) + "<h2>" + esc(animal.nome) + "</h2>" +
     '<nav class="abas">' + nav + "</nav>" + mioloAnimal(animal, rota.aba) + "</article>";
 }
@@ -548,13 +548,13 @@ function htmlPesagens(animal) {
   });
   var linhas = lista.map(function (item) {
     var real = item.data ? "Pesagem" : "Sem data";
-    return "<tr><td>" + esc(item.data ? C.formatarData(item.data) : "mês " + (item.mes || "")) + "</td><td>" +
+    return "<tr><td>" + esc(item.data ? C.formatarData(item.data) : "mês " + (item.mes || "")) + '</td><td class="num">' +
       esc(numeroPt(item.kgDia)) + "</td><td>" + real + "</td></tr>";
   }).join("");
   var form = podeLancar()
     ? '<form data-form="leite" data-id="' + esc(animal.id) + '"><label>Data <input class="campo" type="date" name="data" required value="' + isoHoje(new Date()) + '"></label><label>Kg <input class="campo" name="kg" inputmode="decimal" required></label><button class="botao" type="submit">Lançar leite</button></form>'
     : "";
-  return form + '<div class="tabela-wrap"><table><thead><tr><th>Data</th><th>Kg/dia</th><th>Origem</th></tr></thead><tbody>' +
+  return form + '<div class="tabela-wrap"><table><thead><tr><th>Data</th><th class="num">Kg/dia</th><th>Origem</th></tr></thead><tbody>' +
     (linhas || '<tr><td colspan="3">em aberto</td></tr>') + "</tbody></table></div>" +
     (pesos.length ? "<p class=\"nota\">" + pesos.length + " lançamentos de peso ou leite no banco.</p>" : "");
 }
@@ -639,9 +639,9 @@ function htmlLeite() {
     var acum = C.producaoAcumulada(animal, new Date());
     var marcado = ui.comparar[animal.id] ? " checked" : "";
     return "<tr><td><input type=\"checkbox\" data-comparar=\"" + esc(animal.id) + "\"" + marcado + "></td><td><a href=\"#animal/" +
-      esc(animal.id) + "/producao\">" + esc(animal.nome) + "</a></td><td>" + esc(ultimaReal(animal)) + "</td><td>" +
-      esc(picoReal(animal)) + "</td><td>" + esc(textoPersistencia(animal)) + "</td><td>" +
-      (detalhe ? esc(numeroPt(detalhe.media)) : "em aberto") + "</td><td>" +
+      esc(animal.id) + "/producao\">" + esc(animal.nome) + '</a></td><td class="num">' + esc(ultimaReal(animal)) + '</td><td class="num">' +
+      esc(picoReal(animal)) + '</td><td class="num">' + esc(textoPersistencia(animal)) + '</td><td class="num">' +
+      (detalhe ? esc(numeroPt(detalhe.media)) : "em aberto") + '</td><td class="num">' +
       (acum ? esc(numeroPt(acum.kg) + " estimada") : "em aberto") + "</td></tr>";
   }).join("");
   var escolhidos = animais().filter(function (animal) { return ui.comparar[animal.id]; });
@@ -650,7 +650,7 @@ function htmlLeite() {
       return "<h3>" + esc(animal.nome) + " · " + esc(textoPersistencia(animal)) + "</h3>" + (linhaCurva(animal) || '<p class="em-aberto">em aberto</p>');
     }).join("")
     : '<p class="nota">Marque animais para comparar as curvas com data.</p>';
-  return '<section><h2>Produção leiteira</h2><div class="tabela-wrap"><table><thead><tr><th></th><th>Animal</th><th>Última com data</th><th>Pico com data</th><th>Persistência (última/pico)</th><th>Média</th><th>Acumulada</th></tr></thead><tbody>' +
+  return '<section><h2>Produção leiteira</h2><div class="tabela-wrap"><table><thead><tr><th></th><th>Animal</th><th class="num">Última com data</th><th class="num">Pico com data</th><th class="num">Persistência (última/pico)</th><th class="num">Média</th><th class="num">Acumulada</th></tr></thead><tbody>' +
     linhas + "</tbody></table></div>" + comparacao + "</section>";
 }
 
