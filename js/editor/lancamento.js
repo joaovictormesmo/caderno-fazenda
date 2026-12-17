@@ -34,7 +34,7 @@
       ? '<label for="lancar-touro">Touro</label><input id="lancar-touro" class="toque" data-lancar-touro value="' + esc(ui.touro || "") + '">'
       : "";
     var duplicata = ui.duplicado
-      ? '<div class="duplicata" data-testid="duplicata"><p>Já existe um lançamento deste tipo nesta data. Substituir?</p>' +
+      ? '<div class="duplicata vidro" data-testid="duplicata"><p>Já existe um lançamento deste tipo nesta data. Substituir?</p>' +
         '<button type="button" class="toque" data-substituir>Substituir</button>' +
         '<button type="button" class="toque toque-secundario" data-cancelar-duplicado>Cancelar</button></div>'
       : "";

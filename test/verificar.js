@@ -69,6 +69,7 @@ assert(app.includes(">Proprietário</p>") && !app.includes("Proprietário" + "s"
 assert(dados.galinhas === undefined && dados.angolas === undefined && dados.frangosDePeso === undefined, "sem aves");
 assert(!/galinha|frango|angola/i.test(jsonBruto + app + css), "sem menção a aves");
 assert(css.includes("fundo-pasto.jpg") && css.includes("blur(5px)") && css.includes("scale(1.05)"), "fundo de pasto");
+assert(app.includes('class="login-cartao vidro"') && css.includes(".login-cartao .frase { margin: 0; color: var(--tinta);"), "cartão de entrada fosco e frase em tinta");
 assert(!/AgroBrasil|Despesa|gestão financeira|financeiro|R\$/.test(jsonBruto), "sem financeiro");
 
 const touroPorAnimal = {
@@ -337,6 +338,7 @@ assert(css.includes("a.botao") && css.includes("text-decoration: none") && css.i
 assert(app.includes('class="botao" href="#lancar"') && app.includes('class="botao secundario" href="#novo"') && app.includes('class="botao secundario" href="#animal/'), "lançar, novo e editar são botões");
 const topo = app.slice(app.indexOf("function htmlTopo"), app.indexOf("function htmlMenu"));
 assert(topo.includes("data-busca") && topo.includes('data-acao="avisos"') && topo.includes('href="#lancar"') && topo.includes('class="menu-usuario"'), "cabeçalho com busca, avisos e lançar");
+assert(topo.includes('class="topo vidro"') && css.includes(".conexao {") && css.includes(".conexao.off { color: var(--alerta); background: var(--branco); }"), "cabeçalho fosco e chip opaco na conexão");
 assert(topo.indexOf("data-sair") > topo.indexOf("menu-usuario") && topo.includes("nomePapel(papel)"), "conta fica no menu da pessoa");
 const menuLateral = app.slice(app.indexOf("function icone"), app.indexOf("function cartaoNumero"));
 assert(menuLateral.includes('["Rebanho"') && menuLateral.includes('["Produção"') && menuLateral.includes('["Gestão"') && menuLateral.includes("<svg"), "menu com grupos e ícones");
@@ -345,8 +347,16 @@ assert(regrasIcone.length > 0 && regrasIcone.every(function (regra) {
   return !/display:\s*none|visibility:\s*hidden|opacity:\s*0|width:\s*0|height:\s*0|font-size:\s*0/.test(regra);
 }) && !/\.menu[^{}]*svg[^{}]*\{[^}]*display:\s*none/.test(css), "o css do menu não esconde .icone");
 assert(menuLateral.includes('class="icone"') && menuLateral.includes('width="20"') && menuLateral.includes('height="20"') && menuLateral.includes('stroke="currentColor"') && /\.menu a\s*\{[^}]*color:\s*white[^}]*display:\s*flex[^}]*align-items:\s*center/.test(css), "ícone de 20px, claro e alinhado ao rótulo");
+assert(/\.menu a\s*\{[^}]*min-height:\s*44px/.test(css) && /\.abas a\s*\{[^}]*min-height:\s*44px/.test(css) && /\.dia button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/.test(css), "abas, dias e links com 44px");
+assert(/\.login \{[^}]*overflow:\s*hidden/.test(css), "entrada sem rolagem lateral");
 assert(menuLateral.indexOf('["calendario"') > menuLateral.indexOf('["Produção"') && menuLateral.indexOf('["calendario"') < menuLateral.indexOf('["Gestão"'), "calendário fica em produção");
 assert(app.includes('aria-controls="menu-lateral"') && app.includes('class="vela"') && css.includes(".casca.menu-aberto .menu"), "gaveta no telefone");
+const menuBase = css.slice(css.indexOf(".menu {"), css.indexOf(".marca-menu"));
+assert(menuBase.includes("background: var(--verde)") && menuBase.includes("backdrop-filter: none"), "menu de mesa continua verde");
+const gaveta = css.slice(css.indexOf("@media (max-width: 800px)"), css.indexOf("@media (hover: hover)"));
+assert(gaveta.includes("background: var(--vidro)") && gaveta.includes("color: var(--tinta)") && gaveta.includes("color: white"), "gaveta fosca com tinta escura e ativo branco");
+assert(app.includes('class="menu vidro"') && app.includes('class="menu-usuario-painel vidro"') && app.includes('class="dialogo vidro"'), "conta e diálogo usam vidro");
+assert(fs.readFileSync(path.join(raiz, "js/editor/cadastro.js"), "utf8").includes('class="duplicata vidro"') && fs.readFileSync(path.join(raiz, "js/editor/lancamento.js"), "utf8").includes('class="duplicata vidro"'), "confirmação de duplicata usa vidro");
 const painel = app.slice(app.indexOf("function htmlPainel"), app.indexOf("function listaAvisos"));
 assert(painel.indexOf("O que fazer agora") < painel.indexOf("Em lactação") && painel.includes("Conferência IA+21") && painel.includes("avisos.retornos"), "painel começa pelo que fazer agora");
 const curvaFonte = app.slice(app.indexOf("function linhaCurva"), app.indexOf("function lerRota"));
@@ -363,6 +373,12 @@ assert(html.includes("Rebanho Santa Terezinha") && html.includes('id="entrada"')
 assert(!html.includes('id="splash"'), "sem abertura antiga");
 assert(css.includes("pointer: coarse") && css.includes("fundo-pasto.jpg"), "entrada no pasto e toque largo");
 assert(css.includes("prefers-reduced-motion: reduce"), "reduced motion");
+assert(css.includes("--vidro: rgb(255 255 255 / .72)") && css.includes("--vidro-borda: rgb(255 255 255 / .5)") && css.includes("--vidro-blur: blur(14px) saturate(140%)") && css.includes("--vidro-opaco: rgb(255 255 255 / .94)"), "tokens de vidro");
+assert(css.includes("backdrop-filter: var(--vidro-blur)") && css.includes("-webkit-backdrop-filter: var(--vidro-blur)"), "vidro com os dois prefixos");
+assert(css.includes("@supports not (backdrop-filter: blur(1px))") && css.includes("prefers-reduced-transparency: reduce"), "fallbacks do vidro");
+assert(/@media \(prefers-reduced-motion: no-preference\)[\s\S]*transition: background-color 160ms, backdrop-filter 160ms/.test(css), "transição de 160ms");
+assert(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transition:\s*none/.test(css), "vidro parado quando o movimento reduz");
+assert(!css.slice(css.indexOf("\nform {"), css.indexOf("form label")).includes("vidro") && !css.slice(css.indexOf(".cartao {"), css.indexOf(".cartao h2")).includes("backdrop-filter") && !css.slice(css.indexOf("\ntable {"), css.indexOf("thead th")).includes("vidro"), "sem vidro em formulário, cartão ou tabela");
 assert(css.includes("@media (hover: hover)"), "hover só com ponteiro");
 assert(!css.includes("transition: box-shadow") && !css.includes("transition: border-color"), "sem transitar sombra ou borda");
 assert(app.includes("formula-leite") && !api.includes('fetch("data/animais.json"'), "leite visível e sem json público");
