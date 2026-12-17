@@ -1434,6 +1434,8 @@ document.addEventListener("click", function (evento) {
 document.addEventListener("change", function (evento) {
   var alvo = evento.target;
   if (alvo.type === "file" || alvo.type === "range") return;
+  // A tela de entrada perde o foco antes do envio. Redesenhar aqui apaga o formulário e o navegador cancela o link.
+  if (alvo.closest && alvo.closest("#entrada")) return;
   if (alvo.hasAttribute("data-busca")) return;
   if (alvo.hasAttribute("data-grupo")) {
     ui.grupo = alvo.value;

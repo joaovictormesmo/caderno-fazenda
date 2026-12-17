@@ -335,6 +335,9 @@ assert(app.includes("formula-leite") && !api.includes('fetch("data/animais.json"
 assert(!app.includes("14hqpoQ9RzOnXZsyOqts3vtstP7asGeHsGT99L6MEMGE") && !api.includes("googleapis"), "sem a planilha no site");
 const telaLancamento = fs.readFileSync(path.join(raiz, "js/editor/lancamento.js"), "utf8");
 assert(app.includes("data-entrar") && app.includes("data-sair") && telaLancamento.includes('data-testid="lancamento"'), "entrar e lançar");
+const ouvinteMudanca = app.slice(app.indexOf('addEventListener("change"'), app.indexOf('addEventListener("input"'));
+assert(ouvinteMudanca.includes('alvo.closest("#entrada")') && ouvinteMudanca.indexOf("#entrada") < ouvinteMudanca.indexOf("render()"), "entrada não redesenha antes do link");
+assert(ouvinteMudanca.includes("data-grupo") && ouvinteMudanca.includes("data-ordem") && ouvinteMudanca.includes("data-periodo"), "filtros internos continuam no ouvinte");
 assert(!app.includes("confirm("), "substituição sem confirm");
 assert(!app.includes("Quem lançou"), "coluna de autor fora do site");
 
