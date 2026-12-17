@@ -731,8 +731,8 @@ function htmlTouros(rota) {
   var linhas = Object.keys(mapa).map(function (id) {
     var touro = mapa[id];
     var fotoTouro = touro.foto
-      ? '<img class="foto-animal" alt="" data-foto-caminho="' + esc(touro.foto) + '" src="">'
-      : "";
+      ? '<img class="touro-mini" alt="" data-foto-caminho="' + esc(touro.foto) + '" src="">'
+      : '<span class="touro-mini sem-foto">Sem foto</span>';
     return "<tr><td>" + fotoTouro + '<a href="#touro/' + esc(id) + '">' + esc(touro.nome) + "</a></td><td>" +
       esc(touro.raca || "não informado") + "</td><td>" + esc(touro.registro || "não informado") + "</td><td>" +
       esc(touro.central || "não informado") + "</td><td>" + esc(usoTouro(Object.assign({ id: id }, touro))) + "</td></tr>";

@@ -214,6 +214,7 @@ th, td {
 }
 th { font-size: var(--tipo-13); color: var(--cinza); font-weight: 500; }
 th.num, td.num { text-align: right; }
+td:has(.touro-mini) { height: auto; }
 .ferramentas, .abas, .paginas, .acoes { display: flex; flex-wrap: wrap; gap: var(--espaco-8); align-items: center; }
 .abas a { text-decoration: none; padding: var(--espaco-8) var(--espaco-12); font-size: var(--tipo-14); }
 .abas a.ativo { border-color: var(--terracota); color: var(--tinta); }
@@ -241,6 +242,8 @@ th.num, td.num { text-align: right; }
 .barra-preenchimento { display: block; height: 14px; background: var(--verde); }
 .barra-numero { font-size: 13px; white-space: nowrap; }
 .foto-animal { width: 120px; height: 150px; object-fit: cover; background: var(--areia); border-radius: var(--raio-controle); }
+.touro-mini { width: 64px; height: 64px; object-fit: cover; border-radius: var(--raio-controle); background: var(--areia); }
+.touro-mini.sem-foto { display: inline-flex; align-items: center; justify-content: center; color: var(--cinza); font-size: var(--tipo-13); text-align: center; }
 .ficha-topo { display: grid; grid-template-columns: 120px 1fr auto; gap: var(--espaco-16); align-items: center; margin-bottom: var(--espaco-16); }
 .ficha-topo h2 { margin: 0; font-size: var(--tipo-28); }
 .ficha-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--espaco-12); }
