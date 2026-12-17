@@ -176,7 +176,9 @@ function mediaUltimas() {
 function proximos(limite) {
   var hoje = new Date();
   var partos = window.CadernoHoje.partos(C, animais(), hoje).filter(function (item) { return item.dias <= limite; });
-  var secagens = window.CadernoHoje.secagens(C, animais(), hoje).filter(function (item) { return item.dias <= limite; });
+  var secagens = window.CadernoHoje.secagens(C, animais(), hoje).filter(function (item) {
+    return item.atrasada || item.dias <= limite;
+  });
   var retornos = window.CadernoHoje.retornos(C, animais(), hoje).filter(function (item) { return item.falta <= limite; });
   return { partos: partos, secagens: secagens, retornos: retornos };
 }
@@ -344,7 +346,8 @@ function htmlPainel() {
 function listaAvisos(lista, campo) {
   if (!lista.length) return '<p class="em-aberto">em aberto</p>';
   return "<ul>" + lista.map(function (item) {
-    return '<li><a href="#animal/' + esc(item.id) + '">' + esc(item.nome) + "</a> " + esc(item.data) + " · " + esc(item[campo]) + " dias</li>";
+    var texto = item.atrasada ? "secar " + item.data : item.data + " · " + item[campo] + " dias";
+    return '<li><a href="#animal/' + esc(item.id) + '">' + esc(item.nome) + "</a> " + esc(texto) + "</li>";
   }).join("") + "</ul>";
 }
 

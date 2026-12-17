@@ -472,6 +472,30 @@ const diaHoje = new Date(2026, 11, 10);
 const painelPartos = Hoje.partos(calc, dados.animais, diaHoje);
 assert(painelPartos.length > 0 && painelPartos[0].dias >= 0, "partos previstos usam o cálculo");
 assert(Hoje.secagens(calc, [], diaHoje).length === 0, "secagem sem dados");
+const diaSeca = new Date(2026, 11, 17);
+const secaDiscreta = Hoje.secagens(calc, dados.animais, diaSeca).find((item) => item.id === "discreta");
+assert(secaDiscreta && secaDiscreta.dias === 3 && secaDiscreta.data === "20/12/2026", "Discreta seca em 3 dias");
+assert(secaDiscreta.dias <= 14 && secaDiscreta.dias <= 30, "Discreta passa no aviso de 14 e no painel de 30");
+const atrasada = Hoje.secagens(calc, [{
+  id: "teste-seca",
+  nome: "Teste",
+  grupo: "vacas",
+  categoria: "Vaca prenhe",
+  gestacaoAtual: true,
+  dataIA: "2026-04-25",
+}], diaSeca)[0];
+assert(atrasada && atrasada.atrasada && atrasada.dias === 0 && atrasada.data === "01/12/2026", "secagem vencida continua sem dia negativo");
+assert(String(atrasada.dias).indexOf("-") === -1 && !JSON.stringify(atrasada).includes("-16"), "sem contagem negativa");
+assert(Hoje.htmlHoje(calc, [{
+  id: "teste-seca",
+  nome: "Teste",
+  grupo: "vacas",
+  categoria: "Vaca prenhe",
+  gestacaoAtual: true,
+  dataIA: "2026-04-25",
+}], diaSeca).includes("secar 01/12/2026"), "rótulo secar na data");
+assert(!Hoje.secagens(calc, dados.animais, new Date(2027, 1, 23)).some((item) => item.id === "discreta"), "sem secagem depois do parto");
+assert(app.includes("item.atrasada || item.dias <= limite") && app.includes('"secar " + item.data'), "avisos tratam a secagem vencida");
 assert(Hoje.htmlHoje(calc, [], diaHoje).includes("em aberto"), "hoje em aberto");
 assert(Rotas.rota("#animal/discreta/editar").tipo === "editar" && Rotas.rota("#novo").tipo === "novo", "rotas de edição");
 assert(Rotas.rota("#visao").grupo === "visao" && Rotas.rota("#lancar").tipo === "lancar", "rotas conhecidas");

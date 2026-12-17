@@ -28,14 +28,20 @@
   function secagens(C, animais, hoje) {
     return (animais || []).map(function (animal) {
       var datas = C.datasReprodutivas(animal, hoje);
-      if (!datas || datas.dias < 0 || datas.dias > C.SECAGEM_ANTES_PARTO) return null;
+      if (!datas || datas.dias < 0) return null;
+      var diasSecagem = C.diffDays(hoje, datas.secagem);
+      var atrasada = diasSecagem < 0;
       return {
         id: animal.id,
         nome: animal.nome,
-        dias: datas.dias,
+        dias: atrasada ? 0 : diasSecagem,
+        atrasada: atrasada,
         data: C.formatarData(C.paraISO(datas.secagem)),
       };
-    }).filter(Boolean).sort(function (a, b) { return a.dias - b.dias; });
+    }).filter(Boolean).sort(function (a, b) {
+      if (a.atrasada !== b.atrasada) return a.atrasada ? -1 : 1;
+      return a.dias - b.dias;
+    });
   }
 
   function retornos(C, animais, hoje) {
