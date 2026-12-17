@@ -347,6 +347,8 @@ assert(regrasIcone.length > 0 && regrasIcone.every(function (regra) {
   return !/display:\s*none|visibility:\s*hidden|opacity:\s*0|width:\s*0|height:\s*0|font-size:\s*0/.test(regra);
 }) && !/\.menu[^{}]*svg[^{}]*\{[^}]*display:\s*none/.test(css), "o css do menu não esconde .icone");
 assert(menuLateral.includes('class="icone"') && menuLateral.includes('width="20"') && menuLateral.includes('height="20"') && menuLateral.includes('stroke="currentColor"') && /\.menu a\s*\{[^}]*color:\s*white[^}]*display:\s*flex[^}]*align-items:\s*center/.test(css), "ícone de 20px, claro e alinhado ao rótulo");
+assert(/\.menu a\s*\{[^}]*min-height:\s*44px/.test(css) && /\.abas a\s*\{[^}]*min-height:\s*44px/.test(css) && /\.dia button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/.test(css), "abas, dias e links com 44px");
+assert(/\.login \{[^}]*overflow:\s*hidden/.test(css), "entrada sem rolagem lateral");
 assert(menuLateral.indexOf('["calendario"') > menuLateral.indexOf('["Produção"') && menuLateral.indexOf('["calendario"') < menuLateral.indexOf('["Gestão"'), "calendário fica em produção");
 assert(app.includes('aria-controls="menu-lateral"') && app.includes('class="vela"') && css.includes(".casca.menu-aberto .menu"), "gaveta no telefone");
 const menuBase = css.slice(css.indexOf(".menu {"), css.indexOf(".marca-menu"));
