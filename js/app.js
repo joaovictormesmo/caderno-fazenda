@@ -304,7 +304,9 @@ function htmlPainel() {
     var chave = evento.data.slice(0, 7);
     meses[chave] = (meses[chave] || 0) + 1;
   });
-  var atividade = Object.keys(meses).sort().map(function (chave) { return [chave, meses[chave]]; });
+  var atividade = Object.keys(meses).sort().map(function (chave) {
+    return [window.CadernoHoje.mesAnoBr(chave), meses[chave]];
+  });
   var persistencias = animais().map(function (animal) {
     return [animal.nome, textoPersistencia(animal), animal.id];
   }).filter(function (item) { return item[1] !== "em aberto"; });
@@ -785,7 +787,7 @@ function linhasRelatorio() {
   if (tipo === "reproducao") {
     return { titulo: "Reprodução", colunas: ["Nome", "Situação", "Parto", "Secagem", "IA+21"], linhas: lista.map(function (animal) {
       var datas = C.datasReprodutivas(animal, new Date());
-      return [animal.nome, statusDe(animal), datas ? C.paraISO(datas.parto) : "em aberto", datas ? C.paraISO(datas.secagem) : "em aberto", datas ? C.paraISO(datas.retorno) : "em aberto"];
+      return [animal.nome, statusDe(animal), datas ? C.formatarData(C.paraISO(datas.parto)) : "em aberto", datas ? C.formatarData(C.paraISO(datas.secagem)) : "em aberto", datas ? C.formatarData(C.paraISO(datas.retorno)) : "em aberto"];
     }) };
   }
   if (tipo === "producao") {
@@ -806,7 +808,7 @@ function linhasRelatorio() {
     lista.forEach(function (animal) {
       ((animal.leite && animal.leite.pesagens) || []).forEach(function (item) {
         if (item.data && !noPeriodo(item.data)) return;
-        linhas.push([animal.nome, item.data || "sem data", numeroPt(item.kgDia), item.data ? "pesagem" : "sem data"]);
+        linhas.push([animal.nome, item.data ? C.formatarData(item.data) : "sem data", numeroPt(item.kgDia), item.data ? "pesagem" : "sem data"]);
       });
     });
     return { titulo: "Pesagens", colunas: ["Animal", "Data", "Kg", "Origem"], linhas: linhas };
@@ -814,7 +816,7 @@ function linhasRelatorio() {
   var historico = [];
   lista.forEach(function (animal) {
     (animal.historico || []).forEach(function (item) {
-      historico.push([animal.nome, item.tipo, item.data || "em aberto", item.touro || ""]);
+      historico.push([animal.nome, item.tipo, item.data ? C.formatarData(item.data) : "em aberto", item.touro || ""]);
     });
   });
   return { titulo: "Histórico", colunas: ["Animal", "Tipo", "Data", "Touro"], linhas: historico };

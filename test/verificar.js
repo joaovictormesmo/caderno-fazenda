@@ -506,6 +506,14 @@ assert(htmlBarras.includes('role="img"') && htmlBarras.includes("aria-label") &&
 assert(css.includes(".barras") && css.includes(".barra-trilho") && css.includes("height: 14px") && css.includes("font-size: 14px") && css.includes("font-size: 13px"), "tamanho das barras");
 assert(css.includes(".grafico"), "curva continua com a classe grafico");
 assert(Hoje.htmlHoje(calc, [], diaHoje).includes("em aberto"), "hoje em aberto");
+assert(Hoje.mesAnoBr("2026-12") === "dez/2026" && Hoje.mesAnoBr("2026-01") === "jan/2026" && Hoje.mesAnoBr("") === "", "mês em português");
+const trechoAtividade = app.slice(app.indexOf("var meses = {}"), app.indexOf("var persistencias"));
+assert(trechoAtividade.includes("mesAnoBr(chave)") && !trechoAtividade.includes("return [chave, meses[chave]]"), "histórico não usa aaaa-mm como rótulo");
+const trechoRelatorio = app.slice(app.indexOf("function linhasRelatorio"), app.indexOf("function htmlRelatorios"));
+assert(trechoRelatorio.includes("formatarData(C.paraISO(datas.parto))") && trechoRelatorio.includes("formatarData(C.paraISO(datas.secagem))") && trechoRelatorio.includes("formatarData(C.paraISO(datas.retorno))"), "relatório de reprodução em dd/mm/aaaa");
+assert(trechoRelatorio.includes("formatarData(item.data)"), "pesagem e histórico formatam a data");
+assert(!/\d{4}-\d{2}-\d{2}/.test(trechoRelatorio), "linhas do relatório sem data iso");
+assert(app.includes('type="date"'), "campos de data continuam nativos");
 assert(Rotas.rota("#animal/discreta/editar").tipo === "editar" && Rotas.rota("#novo").tipo === "novo", "rotas de edição");
 const linkConsulta = Rotas.lerLinkEntrada("?error_code=otp_expired", "");
 const linkHash = Rotas.lerLinkEntrada("", "#error=access_denied");

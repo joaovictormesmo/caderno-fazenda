@@ -12,6 +12,16 @@
       .replace(/"/g, "&quot;");
   }
 
+  var MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+  function mesAnoBr(iso) {
+    var partes = String(iso || "").split("-");
+    if (partes.length < 2) return "";
+    var mes = Number(partes[1]);
+    if (!mes || mes < 1 || mes > 12 || !/^\d{4}$/.test(partes[0])) return "";
+    return MESES_CURTOS[mes - 1] + "/" + partes[0];
+  }
+
   function partos(C, animais, hoje) {
     return (animais || []).map(function (animal) {
       var datas = C.datasReprodutivas(animal, hoje);
@@ -110,6 +120,7 @@
   }
 
   return {
+    mesAnoBr: mesAnoBr,
     partos: partos,
     secagens: secagens,
     retornos: retornos,
