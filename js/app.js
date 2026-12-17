@@ -344,25 +344,21 @@ function htmlPainel() {
   return '<section data-testid="painel">' +
     '<div class="ferramentas"><label>De <input class="campo" type="date" data-periodo="de" value="' + esc(ui.de) + '"></label>' +
     '<label>Até <input class="campo" type="date" data-periodo="ate" value="' + esc(ui.ate) + '"></label></div>' +
+    '<article class="cartao"><h2>O que fazer agora</h2>' +
+    "<h3>Secagens</h3>" + listaAvisos(avisos.secagens, "dias") +
+    "<h3>Partos</h3>" + listaAvisos(avisos.partos, "dias") +
+    "<h3>Conferência IA+21</h3>" + listaAvisos(avisos.retornos, "falta") +
+    "</article>" +
     '<div class="metricas">' +
-    cartaoNumero("Animais", animais().length) +
-    cartaoNumero("Vacas", contarGrupo("vacas")) +
-    cartaoNumero("Novilhas", contarGrupo("novilhas")) +
-    cartaoNumero("Bezerros", contarGrupo("bezerros")) +
-    cartaoNumero("Bois", contarGrupo("bois")) +
     cartaoNumero("Em lactação", lactacao) +
     cartaoNumero("Prenhes", prenhes) +
     cartaoNumero("Vazias", vazias) +
     cartaoNumero("Produção do dia", dia ? numeroPt(dia.total) + " kg" : "em aberto") +
-    cartaoNumero("Média das últimas pesagens", media ? numeroPt(media.media) + " kg" : "em aberto") +
     "</div>" +
-    '<div class="grade-2">' +
-    '<article class="cartao"><h2>Composição atual</h2>' +
-    barras([["Vacas", contarGrupo("vacas")], ["Novilhas", contarGrupo("novilhas")], ["Bezerros", contarGrupo("bezerros")], ["Bois", contarGrupo("bois")]]) +
-    '<p class="nota">Série histórica de cabeças: em aberto.</p></article>' +
-    '<article class="cartao"><h2>Próximos partos</h2>' + listaAvisos(avisos.partos, "dias") +
-    "<h3>Próximas secagens</h3>" + listaAvisos(avisos.secagens, "dias") + "</article>" +
-    "</div>" +
+    '<p class="composicao">Vacas ' + contarGrupo("vacas") + " · Novilhas " + contarGrupo("novilhas") +
+    " · Bezerros " + contarGrupo("bezerros") + " · Bois " + contarGrupo("bois") +
+    '. <span class="nota">Série histórica de cabeças: em aberto.</span></p>' +
+    '<p class="nota">Média das últimas pesagens: ' + (media ? numeroPt(media.media) + " kg" : "em aberto") + ".</p>" +
     '<div class="grade-2">' +
     '<article class="cartao"><h2>Produção leiteira</h2>' + (serie.length ? barras(serie.slice(-12)) : '<p class="em-aberto">em aberto</p>') +
     '<p class="nota">Soma, por data, das pesagens de leite que têm data. O filtro acima vale para este gráfico.</p></article>' +
@@ -381,7 +377,11 @@ function htmlPainel() {
 function listaAvisos(lista, campo) {
   if (!lista.length) return '<p class="em-aberto">em aberto</p>';
   return "<ul>" + lista.map(function (item) {
-    var texto = item.atrasada ? "secar " + item.data : item.data + " · " + item[campo] + " dias";
+    var texto = item.atrasada
+      ? "secar " + item.data
+      : item.falta != null
+        ? "IA+21 em " + item.falta + " dias · " + item.data
+        : item.data + " · " + item[campo] + " dias";
     return '<li><a href="#animal/' + esc(item.id) + '">' + esc(item.nome) + "</a> " + esc(texto) + "</li>";
   }).join("") + "</ul>";
 }

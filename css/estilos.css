@@ -199,6 +199,7 @@ textarea.campo { min-height: 88px; }
 }
 .cartao h2, .cartao h3 { margin: 0 0 var(--espaco-8); font-size: var(--tipo-20); }
 .numero { font-size: var(--tipo-28); color: var(--verde); margin: 0; }
+.composicao { margin: var(--espaco-12) 0; font-size: var(--tipo-14); }
 .em-aberto, .nota { color: var(--cinza); }
 .tabela-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: separate; border-spacing: 0; background: white; }

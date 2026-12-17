@@ -342,6 +342,9 @@ const menuLateral = app.slice(app.indexOf("function icone"), app.indexOf("functi
 assert(menuLateral.includes('["Rebanho"') && menuLateral.includes('["Produção"') && menuLateral.includes('["Gestão"') && menuLateral.includes("<svg"), "menu com grupos e ícones");
 assert(menuLateral.indexOf('["calendario"') > menuLateral.indexOf('["Produção"') && menuLateral.indexOf('["calendario"') < menuLateral.indexOf('["Gestão"'), "calendário fica em produção");
 assert(app.includes('aria-controls="menu-lateral"') && app.includes('class="vela"') && css.includes(".casca.menu-aberto .menu"), "gaveta no telefone");
+const painel = app.slice(app.indexOf("function htmlPainel"), app.indexOf("function listaAvisos"));
+assert(painel.indexOf("O que fazer agora") < painel.indexOf("Em lactação") && painel.includes("Conferência IA+21") && painel.includes("avisos.retornos"), "painel começa pelo que fazer agora");
+assert(painel.includes("Produção do dia") && painel.includes("class=\"composicao\""), "quatro números e composição em linha");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");
 assert(html.includes("Rebanho Santa Terezinha") && html.includes('id="entrada"'), "entrada com a marca");
 assert(!html.includes('id="splash"'), "sem abertura antiga");
