@@ -41,6 +41,10 @@
   --tipo-16: 16px;
   --tipo-20: 20px;
   --tipo-28: 28px;
+  --vidro: rgb(255 255 255 / .72);
+  --vidro-borda: rgb(255 255 255 / .5);
+  --vidro-blur: blur(14px) saturate(140%);
+  --vidro-opaco: rgb(255 255 255 / .94);
   font-family: "Outfit", "Segoe UI", sans-serif;
   font-size: var(--tipo-16);
 }
@@ -51,6 +55,22 @@ body { min-height: 100vh; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--verde); }
 img { max-width: 100%; }
+
+.vidro {
+  background: var(--vidro);
+  border: 1px solid var(--vidro-borda);
+  backdrop-filter: var(--vidro-blur);
+  -webkit-backdrop-filter: var(--vidro-blur);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vidro { transition: background-color 160ms, backdrop-filter 160ms, -webkit-backdrop-filter 160ms; }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .vidro { background: var(--vidro-opaco); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .vidro { background: var(--vidro-opaco); }
+}
 
 .login {
   min-height: 100vh;
@@ -296,4 +316,5 @@ td:has(.touro-mini) { height: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto; }
+  .vidro { transition: none; }
 }

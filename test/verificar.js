@@ -363,6 +363,12 @@ assert(html.includes("Rebanho Santa Terezinha") && html.includes('id="entrada"')
 assert(!html.includes('id="splash"'), "sem abertura antiga");
 assert(css.includes("pointer: coarse") && css.includes("fundo-pasto.jpg"), "entrada no pasto e toque largo");
 assert(css.includes("prefers-reduced-motion: reduce"), "reduced motion");
+assert(css.includes("--vidro: rgb(255 255 255 / .72)") && css.includes("--vidro-borda: rgb(255 255 255 / .5)") && css.includes("--vidro-blur: blur(14px) saturate(140%)") && css.includes("--vidro-opaco: rgb(255 255 255 / .94)"), "tokens de vidro");
+assert(css.includes("backdrop-filter: var(--vidro-blur)") && css.includes("-webkit-backdrop-filter: var(--vidro-blur)"), "vidro com os dois prefixos");
+assert(css.includes("@supports not (backdrop-filter: blur(1px))") && css.includes("prefers-reduced-transparency: reduce"), "fallbacks do vidro");
+assert(/@media \(prefers-reduced-motion: no-preference\)[\s\S]*transition: background-color 160ms, backdrop-filter 160ms/.test(css), "transição de 160ms");
+assert(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transition:\s*none/.test(css), "vidro parado quando o movimento reduz");
+assert(!css.slice(css.indexOf("\nform {"), css.indexOf("form label")).includes("vidro") && !css.slice(css.indexOf(".cartao {"), css.indexOf(".cartao h2")).includes("backdrop-filter") && !css.slice(css.indexOf("\ntable {"), css.indexOf("thead th")).includes("vidro"), "sem vidro em formulário, cartão ou tabela");
 assert(css.includes("@media (hover: hover)"), "hover só com ponteiro");
 assert(!css.includes("transition: box-shadow") && !css.includes("transition: border-color"), "sem transitar sombra ou borda");
 assert(app.includes("formula-leite") && !api.includes('fetch("data/animais.json"'), "leite visível e sem json público");
