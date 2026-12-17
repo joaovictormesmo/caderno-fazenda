@@ -338,6 +338,10 @@ assert(app.includes('class="botao" href="#lancar"') && app.includes('class="bota
 const topo = app.slice(app.indexOf("function htmlTopo"), app.indexOf("function htmlMenu"));
 assert(topo.includes("data-busca") && topo.includes('data-acao="avisos"') && topo.includes('href="#lancar"') && topo.includes('class="menu-usuario"'), "cabeçalho com busca, avisos e lançar");
 assert(topo.indexOf("data-sair") > topo.indexOf("menu-usuario") && topo.includes("nomePapel(papel)"), "conta fica no menu da pessoa");
+const menuLateral = app.slice(app.indexOf("function icone"), app.indexOf("function cartaoNumero"));
+assert(menuLateral.includes('["Rebanho"') && menuLateral.includes('["Produção"') && menuLateral.includes('["Gestão"') && menuLateral.includes("<svg"), "menu com grupos e ícones");
+assert(menuLateral.indexOf('["calendario"') > menuLateral.indexOf('["Produção"') && menuLateral.indexOf('["calendario"') < menuLateral.indexOf('["Gestão"'), "calendário fica em produção");
+assert(app.includes('aria-controls="menu-lateral"') && app.includes('class="vela"') && css.includes(".casca.menu-aberto .menu"), "gaveta no telefone");
 assert(!/prefers-color-scheme:\s*dark|data-tema|caderno-tema|color-scheme:\s*dark/.test(app + css + html), "sem modo escuro");
 assert(html.includes("Rebanho Santa Terezinha") && html.includes('id="entrada"'), "entrada com a marca");
 assert(!html.includes('id="splash"'), "sem abertura antiga");

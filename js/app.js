@@ -269,16 +269,43 @@ function htmlTopo(rota) {
     "</div></details></header>";
 }
 
+function icone(id) {
+  var formas = {
+    painel: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+    rebanho: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="9" r="3"/><path d="M4 19c1-3 3-4 4-4s3 1 4 4M13 19c1-3 2-4 3-4s2 1 4 4"/>',
+    genealogia: '<circle cx="12" cy="5" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M12 7v4M12 11H6v5M12 11h6v5"/>',
+    touros: '<path d="M5 10c0-4 3-6 7-6s7 2 7 6"/><path d="M8 19v-5h8v5"/><path d="M4 8L2 4M20 8l2-4"/>',
+    reproducao: '<circle cx="12" cy="12" r="7"/><path d="M12 8v5l3 2"/>',
+    leite: '<path d="M8 4h8l-1 14a3 3 0 0 1-6 0L8 4z"/>',
+    calendario: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+    relatorios: '<path d="M6 20V10M12 20V4M18 20v-7"/>',
+    admin: '<circle cx="12" cy="8" r="3"/><path d="M5 20c1-4 3-6 7-6s6 2 7 6"/>',
+    configuracoes: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'
+  };
+  return '<svg class="icone" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+    (formas[id] || "") + "</svg>";
+}
+
 function htmlMenu(rota) {
   var nome = (caderno && caderno.fazenda && caderno.fazenda.nome) || marca().nome || "";
   var local = (caderno && caderno.fazenda && caderno.fazenda.local) || marca().frase || "";
-  var links = NAV.map(function (item) {
-    var ativo = rota.nome === item[0] || (item[0] === "rebanho" && rota.nome === "animal");
-    return '<a href="#' + item[0] + '"' + (ativo ? ' class="ativo"' : "") + ">" + esc(item[1]) + "</a>";
-  }).join("");
-  return '<nav class="menu">' +
+  function link(id, rotulo) {
+    var ativo = rota.nome === id || (id === "rebanho" && rota.nome === "animal");
+    return '<a href="#' + id + '"' + (ativo ? ' class="ativo"' : "") + ">" + icone(id) + "<span>" + esc(rotulo) + "</span></a>";
+  }
+  var grupos = [
+    ["Rebanho", [["rebanho", "Rebanho"], ["genealogia", "Genealogia"], ["touros", "Touros"]]],
+    ["Produção", [["reproducao", "Reprodução"], ["leite", "Produção leiteira"], ["calendario", "Calendário"]]],
+    ["Gestão", [["relatorios", "Relatórios"], ["admin", "Administração"], ["configuracoes", "Configurações"]]]
+  ];
+  return '<nav class="menu" id="menu-lateral" aria-label="Seções">' +
     '<div class="marca-menu"><strong>' + esc(nome) + "</strong><span>" + esc(local) + "</span></div>" +
-    links + "</nav>";
+    link("painel", "Dashboard") +
+    grupos.map(function (grupo) {
+      return '<p class="menu-grupo">' + esc(grupo[0]) + "</p>" + grupo[1].map(function (item) {
+        return link(item[0], item[1]);
+      }).join("");
+    }).join("") + "</nav>";
 }
 
 function cartaoNumero(titulo, valor) {
@@ -925,7 +952,8 @@ function render() {
     return;
   }
   var rota = lerRota();
-  raiz.innerHTML = '<div class="casca' + (menuAberto ? " menu-aberto" : "") + '">' + htmlMenu(rota) + htmlTopo(rota) +
+  raiz.innerHTML = '<div class="casca' + (menuAberto ? " menu-aberto" : "") + '">' +
+    '<button type="button" class="vela" data-acao="menu" aria-label="Fechar menu"></button>' + htmlMenu(rota) + htmlTopo(rota) +
     '<main class="miolo">' + (aviso ? '<p class="aviso-pagina" role="status">' + esc(aviso) + "</p>" : "") + pagina(rota) + "</main></div>";
   resolverFotos();
   preencherAuditoria();
