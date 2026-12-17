@@ -1,4 +1,4 @@
--- DRAFT - NOT APPLIED
+-- APLICADO. Nao rodar de novo.
 -- Rodar depois de 003c no mesmo corte do frontend.
 -- 003c ja troca o gatilho e preenche auditoria nula, inclusive registro apagado
 -- ligado a unica organizacao, sem mexer em quem.

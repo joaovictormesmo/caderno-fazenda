@@ -55,7 +55,7 @@ Cada animal do rebanho é um objeto na lista `animais`. Campos:
 | `historico` | Partos, cios e inseminações, um por um. |
 | `leite` | Pesagens de leite, ou `null`. |
 | `genealogia` | `touro` aponta para um item de `touros`. `mae` fica `""`, ou um objeto `{ "nome", "foto", "ancestraisInformados": false }` quando só o nome e a foto da mãe são conhecidos. Avós maternos ficam `""`. |
-| `foto` | Caminho relativo, por exemplo `img/animais/discreta.jpg`, ou `""`. |
+| `foto` | No banco, o caminho estável no bucket. Vazio quando não há foto. |
 
 Modelo para um animal novo:
 
@@ -129,9 +129,9 @@ Na ficha de cada animal, **Baixar PDF** gera um arquivo neste aparelho, com o no
 
 ### Fotos
 
-As fotos dos animais ficam em `img/animais/`. Preencha `foto` com o caminho relativo, por exemplo `img/animais/discreta.jpg`. Vazio mostra o espaço “Sem foto”.
+As fotos do rebanho ficam no bucket `fotos`, sob `organizations/{organização}/`. O animal usa `animals/{id}/{id}.webp`. Mãe e ancestral sem ficha usam `ancestors/{arquivo}.webp`. O touro usa `bulls/{id}/{id}.webp`. A coluna guarda esse caminho, e a tela pede um link assinado. Vazio mostra “Sem foto”. A entrada do site usa só `img/fundo-pasto.jpg`.
 
-O arquivo `img/animais/fabrica-fiv-de-brasilia.jpg` é a Fábrica FIV de Brasília, mãe do touro Discreto FIV Cabo Verde. Esse touro ainda não entra em nenhuma árvore: falta saber de qual animal ele é pai. A foto da Fécula TE F. Mutum fica no registro que já existia, em `touros.lipe.mae`, e não num animal novo.
+A Fécula TE F. Mutum continua no registro que já existia, em `touros.lipe.mae`, não num animal novo.
 
 ### O que este site não mostra
 
@@ -258,15 +258,14 @@ O script sobe as fotos de `img/` para o espaço `fotos`, em WebP, com no máximo
 
 ## Publicar esta versão
 
-Já estão no banco: `etapa3_000_backup_tabelas`, `001`, `002`, `003` (gatilhos pausados no preenchimento e as 8 auditorias órfãs ligadas à organização, sem mexer em `quem`), `003b` e `006`. Organização `f967ca99-e6b9-41e9-98fa-f51b7cd6be0b`. Contagens desta etapa: 1 fazenda, 4 touros, 10 animais, 55 eventos, 1 editor, 288 auditorias, 14 fotos.
+Já estão no banco: `etapa3_000_backup_tabelas`, `001`, `002`, `003`, `003b`, `003c`, `004`, `005` e `006`. Não rodar de novo. Organização `f967ca99-e6b9-41e9-98fa-f51b7cd6be0b`. O frontend ainda não foi publicado e o `090` ainda não foi aplicado.
 
-No mesmo lançamento do site novo, nesta ordem:
+As 4 fotos de animal (`discreta`, `honesta`, `legitima`, `solucao`) já estão em `organizations/…/animals/{id}/{id}.webp`. Faltam as outras 9. `fundo-pasto.webp` não entra.
 
-1. `supabase/migrations/003c_auditoria_organizacao.sql` — o gatilho passa a gravar `organization_id`. Preenche as linhas nulas. Registro que ainda existe copia a organização da linha. Registro apagado liga à única organização. `quem` não muda. Fazer isto antes de novos lançamentos, senão cada edição nasce com auditoria sem organização.
-2. `004_chaves_compostas.sql` — repete o preenchimento e só então torna `organization_id` obrigatório, com as chaves compostas.
-3. `005_rls.sql` — a permissão das tabelas passa a ser o papel na organização. As views ainda são lidas pelo anônimo.
-4. Copiar os 14 arquivos `animais/*.webp` para `organizations/f967ca99-e6b9-41e9-98fa-f51b7cd6be0b/animals/{id}/`, pela API de Storage, sem apagar os originais.
-5. Publicar este frontend no GitHub Pages.
-6. `090_corte_privado.sql` — só depois que o Pages estiver servindo esta versão. Tira a leitura anônima e fecha o bucket. Antes disso o site antigo fica em branco.
+4. Copiar as 13, sem apagar o original, com `node scripts/copiar-fotos-org.js --copiar` (a chave de serviço só no ambiente). A lista impressa sem `--copiar` é o mapa.
+4b. `007_caminhos_fotos.sql` — troca a URL pública pelo caminho estável. Não apaga arquivo.
+5. Publicar este frontend.
+6. `090_corte_privado.sql` — só depois que o Pages estiver servindo esta versão. Ele confere as 13 cópias, uma a uma, e para se faltar alguma.
+7. Conferir, logado: as 4 vacas, as mães, a Fécula no Lipe e os 4 touros abrem por link assinado. A entrada continua com `img/fundo-pasto.jpg`.
 
-Não aplicar `090` antes do passo 5. Não rodar de novo `000`, `001`, `002`, `003`, `003b` nem `006`.
+Não aplicar `090` antes da publicação. Não rodar de novo o que já está aplicado.

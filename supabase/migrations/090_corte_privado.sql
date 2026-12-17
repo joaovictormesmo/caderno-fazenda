@@ -1,24 +1,42 @@
 -- DRAFT - NOT APPLIED
 -- SOMENTE no mesmo lancamento que publica o frontend com tela de entrada.
 -- Antes disso, este arquivo deixa o site atual sem rebanho e sem foto.
--- Nao apaga linha nem arquivo. Os 14 originais em animais/ continuam no bucket.
--- Rodar como um unico script: se a conferencia das fotos falhar, nada disto fica.
+-- Nao apaga linha nem arquivo. fundo-pasto.webp fica de fora.
+-- Sao 13 copias, conferidas uma a uma. Os 4 animais ja podem estar copiados.
+-- Rodar como um unico script: se faltar uma copia, nada disto fica.
 
 do $$
 declare
-  originais int;
-  copias int;
+  org text := 'f967ca99-e6b9-41e9-98fa-f51b7cd6be0b';
+  destino text;
+  destinos text[] := array[
+    'animals/discreta/discreta.webp',
+    'animals/honesta/honesta.webp',
+    'animals/legitima/legitima.webp',
+    'animals/solucao/solucao.webp',
+    'ancestors/beleza.webp',
+    'ancestors/resenha.webp',
+    'ancestors/vitrine.webp',
+    'ancestors/fabrica-fiv-de-brasilia.webp',
+    'ancestors/fecula-fiv-mutum.webp',
+    'bulls/lipe/lipe.webp',
+    'bulls/feriado/feriado.webp',
+    'bulls/feron/feron.webp',
+    'bulls/scotch/scotch.webp'
+  ];
+  faltando text := '';
 begin
-  select count(*) into originais
-  from storage.objects
-  where bucket_id = 'fotos'
-    and name like 'animais/%';
-  select count(*) into copias
-  from storage.objects
-  where bucket_id = 'fotos'
-    and name like 'organizations/%/animals/%';
-  if originais < 14 or copias < 14 then
-    raise exception 'fotos incompletas (originais %, copias %); parar sem fechar o bucket', originais, copias;
+  foreach destino in array destinos loop
+    if not exists (
+      select 1 from storage.objects
+      where bucket_id = 'fotos'
+        and name = 'organizations/' || org || '/' || destino
+    ) then
+      faltando := faltando || ' ' || destino;
+    end if;
+  end loop;
+  if faltando <> '' then
+    raise exception 'fotos incompletas:% ; parar sem fechar o bucket', faltando;
   end if;
 end;
 $$;

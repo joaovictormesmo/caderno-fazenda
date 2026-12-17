@@ -158,16 +158,44 @@ export function caminhoFoto(org, animalId) {
   return "organizations/" + org + "/animals/" + animalId + "/" + animalId + ".webp";
 }
 
-export async function urlFoto(cliente, foto) {
-  if (!foto) return "";
-  var texto = String(foto).trim();
-  if (!texto || /^(javascript|data):/i.test(texto)) return "";
-  if (texto.indexOf("img/") === 0) return texto;
-  var caminho = texto;
-  var marca = "/object/public/fotos/";
-  var indice = texto.indexOf(marca);
-  if (indice >= 0) caminho = decodeURIComponent(texto.slice(indice + marca.length).split("?")[0]);
-  else if (/^https?:/i.test(texto)) return texto;
+var ORG_FOTOS = "f967ca99-e6b9-41e9-98fa-f51b7cd6be0b";
+var MAPA_FOTOS = [
+  ["animais/discreta.webp", "animals/discreta/discreta.webp"],
+  ["animais/honesta.webp", "animals/honesta/honesta.webp"],
+  ["animais/legitima.webp", "animals/legitima/legitima.webp"],
+  ["animais/solucao.webp", "animals/solucao/solucao.webp"],
+  ["animais/beleza.webp", "ancestors/beleza.webp"],
+  ["animais/resenha.webp", "ancestors/resenha.webp"],
+  ["animais/vitrine.webp", "ancestors/vitrine.webp"],
+  ["animais/fabrica-fiv-de-brasilia.webp", "ancestors/fabrica-fiv-de-brasilia.webp"],
+  ["animais/fecula-fiv-mutum.webp", "ancestors/fecula-fiv-mutum.webp"],
+  ["touros/lipe-fiv-f-mutum.webp", "bulls/lipe/lipe.webp"],
+  ["touros/feriado-fiv-da-jgva.webp", "bulls/feriado/feriado.webp"],
+  ["touros/feron-da-estiva.webp", "bulls/feron/feron.webp"],
+  ["touros/rivendell-mfu-scotch.webp", "bulls/scotch/scotch.webp"],
+];
+
+export function caminhoEstavel(org, foto) {
+  var texto = String(foto || "").trim();
+  if (!texto || /^(javascript|data):/i.test(texto) || texto.indexOf("img/") === 0) return "";
+  if (texto.indexOf("organizations/") === 0) return texto.split("?")[0];
+  var marca = "/fotos/";
+  var indice = texto.lastIndexOf(marca);
+  var caminho = indice >= 0 ? decodeURIComponent(texto.slice(indice + marca.length).split("?")[0]) : texto;
+  var i;
+  for (i = 0; i < MAPA_FOTOS.length; i += 1) {
+    if (caminho === MAPA_FOTOS[i][0] || texto.indexOf(MAPA_FOTOS[i][0]) >= 0) {
+      return "organizations/" + (org || ORG_FOTOS) + "/" + MAPA_FOTOS[i][1];
+    }
+  }
+  var dentro = texto.indexOf("organizations/");
+  if (dentro >= 0) return texto.slice(dentro).split("?")[0];
+  return "";
+}
+
+export async function urlFoto(cliente, foto, org) {
+  var caminho = caminhoEstavel(org, foto);
+  if (!caminho) return "";
   var assinado = await cliente.storage.from("fotos").createSignedUrl(caminho, 60 * 30);
   if (!assinado.error && assinado.data && assinado.data.signedUrl) return assinado.data.signedUrl;
   return "";

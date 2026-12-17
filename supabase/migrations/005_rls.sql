@@ -1,4 +1,4 @@
--- DRAFT - NOT APPLIED
+-- APLICADO. Nao rodar de novo.
 -- Troca a autorizacao das tabelas do rebanho para o papel na organizacao.
 -- NAO revoga o select anonimo das views. Isso so ocorre em 090, junto com o site novo.
 -- Viewer le. Editor, admin e owner gravam o rebanho. Admin e owner gravam a marca.

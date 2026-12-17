@@ -564,19 +564,23 @@ function htmlArvore(animal) {
   var touros = (caderno && caderno.touros) || {};
   var touro = g.touro && touros[g.touro] ? touros[g.touro] : null;
   var bisavos = touro && touro.bisavos ? touro.bisavos : {};
-  function no(titulo, texto, extra) {
+  function fotoDe(valor) {
+    if (!valor || typeof valor !== "object" || !valor.foto) return "";
+    return '<img class="foto-animal" alt="" data-foto-caminho="' + esc(valor.foto) + '" src="">';
+  }
+  function no(titulo, texto, extra, foto) {
     return '<div class="no"><strong>' + esc(titulo) + "</strong><span>" + esc(texto || "não informado") + "</span>" +
-      (extra ? "<small>" + esc(extra) + "</small>" : "") + "</div>";
+      (extra ? "<small>" + esc(extra) + "</small>" : "") + fotoDe(foto) + "</div>";
   }
   var pai = touro ? [touro.nome, touro.raca, touro.registro, touro.central].filter(Boolean).join(" · ") : "não informado";
   var mae = pessoa(g.mae);
   return '<div class="arvore"><div class="nivel">' + no("Animal", animal.nome, animal.raca || "raça não informada") + "</div>" +
-    '<div class="nivel">' + no("Pai", pai) + no("Mãe", mae) + "</div>" +
+    '<div class="nivel">' + no("Pai", pai, touro && touro.central, touro) + no("Mãe", mae, "", g.mae) + "</div>" +
     '<div class="nivel">' +
-    no("Avô paterno", pessoa(touro && touro.pai)) +
-    no("Avó paterna", pessoa(touro && touro.mae)) +
-    no("Avô materno", pessoa(g.avoMaterno)) +
-    no("Avó materna", pessoa(g.avoMaterna)) +
+    no("Avô paterno", pessoa(touro && touro.pai), "", touro && touro.pai) +
+    no("Avó paterna", pessoa(touro && touro.mae), "", touro && touro.mae) +
+    no("Avô materno", pessoa(g.avoMaterno), "", { foto: g.avoMaternoFoto }) +
+    no("Avó materna", pessoa(g.avoMaterna), "", { foto: g.avoMaternaFoto }) +
     "</div><div class=\"nivel\">" +
     [
       ["paternoPai", "Bisavô paterno"],
@@ -588,7 +592,7 @@ function htmlArvore(animal) {
       ["maternaPai", "Bisavô da avó materna"],
       ["maternaMae", "Bisavó da avó materna"],
     ].map(function (par) {
-      return no(par[1], pessoa(bisavos[par[0]]));
+      return no(par[1], pessoa(bisavos[par[0]]), "", bisavos[par[0]]);
     }).join("") +
     "</div></div>";
 }
@@ -666,7 +670,10 @@ function htmlTouros(rota) {
   var mapa = (caderno && caderno.touros) || {};
   var linhas = Object.keys(mapa).map(function (id) {
     var touro = mapa[id];
-    return "<tr><td><a href=\"#touro/" + esc(id) + "\">" + esc(touro.nome) + "</a></td><td>" +
+    var fotoTouro = touro.foto
+      ? '<img class="foto-animal" alt="" data-foto-caminho="' + esc(touro.foto) + '" src="">'
+      : "";
+    return "<tr><td>" + fotoTouro + '<a href="#touro/' + esc(id) + '">' + esc(touro.nome) + "</a></td><td>" +
       esc(touro.raca || "não informado") + "</td><td>" + esc(touro.registro || "não informado") + "</td><td>" +
       esc(touro.central || "não informado") + "</td><td>" + esc(usoTouro(Object.assign({ id: id }, touro))) + "</td></tr>";
   }).join("");
@@ -915,7 +922,7 @@ function render() {
 
 function resolverFotos() {
   document.querySelectorAll("[data-foto-caminho]").forEach(function (img) {
-    Api.urlFoto(supabase, img.getAttribute("data-foto-caminho")).then(function (url) {
+    Api.urlFoto(supabase, img.getAttribute("data-foto-caminho"), orgId).then(function (url) {
       if (url) img.src = url;
     }).catch(function () {});
   });

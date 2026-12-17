@@ -122,9 +122,19 @@ for (const arquivo of [
   "img/animais/resenha.jpg",
   "img/animais/fecula-fiv-mutum.jpg",
   "img/animais/fabrica-fiv-de-brasilia.jpg",
+  "img/touros/feriado-fiv-da-jgva.jpg",
+  "img/touros/feron-da-estiva.jpg",
+  "img/touros/lipe-fiv-f-mutum.jpg",
+  "img/touros/rivendell-mfu-scotch.jpg",
 ]) {
-  assert(fs.existsSync(path.join(raiz, arquivo)), "arquivo " + arquivo);
+  assert(!fs.existsSync(path.join(raiz, arquivo)), "foto de rebanho fora do site " + arquivo);
 }
+assert(fs.existsSync(path.join(raiz, "img/fundo-pasto.jpg")), "fundo da entrada");
+assert(!/img\/animais|img\/touros/.test(app + css + html), "site sem jpg publico do rebanho");
+const copias = require("../scripts/copiar-fotos-org.js");
+assert(copias.MAPA.length === 13 && !copias.MAPA.some((par) => /fundo-pasto/.test(par.join(" "))), "treze copias, sem o fundo");
+assert(copias.caminhoEstavel(copias.ORG, "https://ufybfrfliuvvgxbdropf.supabase.co/storage/v1/object/public/fotos/touros/rivendell-mfu-scotch.webp").endsWith("/bulls/scotch/scotch.webp"), "scotch vai para o touro");
+assert(copias.caminhoEstavel(copias.ORG, "img/animais/discreta.jpg") === "", "jpg local nao e caminho do bucket");
 assert(dados.touros.lipe.nome === "Lipe FIV F. Mutum", "nome Lipe");
 assert(dados.touros.lipe.pai.nome === "Fardo FIV F. Mutum", "pai do Lipe");
 assert(dados.touros.feriado.raca === "Gir Leiteiro", "raça Feriado");
@@ -298,6 +308,9 @@ assert(app.includes("fonts/outfit-400.ttf") && app.includes("fonts/outfit-500.tt
 const api = fs.readFileSync(path.join(raiz, "js/api.js"), "utf8");
 const supabaseCdn = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 assert(api.includes(supabaseCdn), "supabase em versão fixa");
+for (const par of copias.MAPA) {
+  assert(api.includes(par[1].slice(("organizations/" + copias.ORG + "/").length)), "site conhece " + par[1]);
+}
 assert(!/jsdelivr|unpkg|cdnjs|googleapis/i.test((app + html + api).split(supabaseCdn).join("")), "sem outro cdn");
 assert(fs.existsSync(path.join(raiz, "js/vendor/jspdf.umd.min.js")), "jsPDF no repositório");
 assert(!app.includes("Sem parto") && !app.includes("não se aplic"), "sem a frase de não se aplica");

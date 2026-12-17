@@ -1,4 +1,4 @@
--- DRAFT - NOT APPLIED
+-- APLICADO. Nao rodar de novo.
 -- Aplicar ANTES do 004, e antes de novos lancamentos, no mesmo corte do frontend.
 -- O gatilho ainda em producao nao grava organization_id. Cada edicao nova deixa
 -- a auditoria com organizacao nula. Este arquivo corrige o gatilho e preenche

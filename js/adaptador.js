@@ -243,6 +243,19 @@
     return item;
   }
 
+  function genealogiaDe(linha, animais) {
+    var genealogia = {
+      touro: linha.pai || "",
+      mae: maeDoCaderno(linha, animais),
+      avoMaterno: nomeGenealogico(linha, "avoMaterno", animais),
+      avoMaterna: nomeGenealogico(linha, "avoMaterna", animais),
+    };
+    ["avoMaterno", "avoMaterna", "avoPaterno", "avoPaterna"].forEach(function (chave) {
+      if (linha[chave + "Foto"]) genealogia[chave + "Foto"] = linha[chave + "Foto"];
+    });
+    return genealogia;
+  }
+
   function linhasParaCaderno(linhas) {
     var entrada = linhas || {};
     var fazendaLinha = entrada.fazenda || {};
@@ -297,12 +310,7 @@
         observacoes: linha.observacoes == null ? "" : linha.observacoes,
         historico: historico,
         leite: leite,
-        genealogia: {
-          touro: linha.pai || "",
-          mae: maeDoCaderno(linha, animaisLinha),
-          avoMaterno: nomeGenealogico(linha, "avoMaterno", animaisLinha),
-          avoMaterna: nomeGenealogico(linha, "avoMaterna", animaisLinha),
-        },
+        genealogia: genealogiaDe(linha, animaisLinha),
         foto: linha.foto || "",
       };
       if (linha.fotoPosicao) animal.fotoPosicao = linha.fotoPosicao;
